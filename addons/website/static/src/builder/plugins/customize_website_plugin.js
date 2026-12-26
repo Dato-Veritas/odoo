@@ -18,6 +18,7 @@ import { CompositeAction } from "@html_builder/core/composite_action_plugin";
  * @typedef { Object } CustomizeWebsiteShared
  * @property { CustomizeWebsitePlugin['customizeWebsiteColors'] } customizeWebsiteColors
  * @property { CustomizeWebsitePlugin['customizeWebsiteVariables'] } customizeWebsiteVariables
+ * @property { CustomizeWebsitePlugin['getColorPaletteURL'] } getColorPaletteURL
  * @property { CustomizeWebsitePlugin['loadTemplateKey'] } loadTemplateKey
  * @property { CustomizeWebsitePlugin['makeSCSSCusto'] } makeSCSSCusto
  * @property { CustomizeWebsitePlugin['toggleTemplate'] } toggleTemplate
@@ -45,6 +46,7 @@ export class CustomizeWebsitePlugin extends Plugin {
     static shared = [
         "customizeWebsiteColors",
         "customizeWebsiteVariables",
+        "getColorPaletteURL",
         "loadTemplateKey",
         "makeSCSSCusto",
         "toggleTemplate",
@@ -203,13 +205,16 @@ export class CustomizeWebsitePlugin extends Plugin {
             nullValue
         );
     }, 0);
+    getColorPaletteURL(colorType) {
+        return `/website/static/src/scss/options/colors/user_${
+            colorType ? `${colorType}_` : ""
+        }color_palette.scss`;
+    }
     async customizeWebsiteColors(
         colors = {},
         { colorType, combinationColor, nullValue, resetCcOnEmpty, reloadBundles = true } = {}
     ) {
-        const baseURL = "/website/static/src/scss/options/colors/";
-        colorType = colorType ? colorType + "_" : "";
-        const url = `${baseURL}user_${colorType}color_palette.scss`;
+        const url = this.getColorPaletteURL(colorType);
 
         const finalColors = {};
         for (const [colorName, color] of Object.entries(colors)) {
@@ -347,7 +352,7 @@ export class CustomizeWebsitePlugin extends Plugin {
     withCustomHistory(action) {
         const applyFn = action.apply.bind(action);
         action.apply = async (arg) => {
-            const oldValue = action.getValue(arg);
+            const oldValue = action.getRevertValue?.(arg) ?? action.getValue(arg);
             const { value } = arg;
             const blockedApply = (v) => {
                 this.services.ui.block({ delay: 2500 });
@@ -590,7 +595,7 @@ export class CustomizeBodyBgTypeAction extends BuilderAction {
 
 export class WebsiteConfigAction extends BuilderAction {
     static id = "websiteConfig";
-    static dependencies = ["builderActions", "customizeWebsite"];
+    static dependencies = ["builderActions", "customizeWebsite", "history"];
     setup() {
         this.reload = {};
         this.preview = false;
@@ -762,7 +767,26 @@ export class WebsiteConfigAction extends BuilderAction {
                     disable: [...aggregatedToDisable],
                     reset_view_arch: shouldReset,
                 })
-                    .then(() => Promise.all(defs.map((def) => def.resolve())))
+                    .then((resetViewIds) => {
+                        // The pending changes are saved after this call (before
+                        // the reload): drop the ones made on the views that
+                        // were just reset, otherwise they would be written back
+                        // on those views and show again once re-enabled.
+                        if (resetViewIds?.length) {
+                            const selector = resetViewIds
+                                .map(
+                                    (id) =>
+                                        `[data-oe-model="ir.ui.view"][data-oe-id="${id}"].o_dirty`
+                                )
+                                .join(", ");
+                            this.dependencies.history.ignoreDOMMutations(() => {
+                                for (const dirtyEl of this.editable.querySelectorAll(selector)) {
+                                    dirtyEl.classList.remove("o_dirty");
+                                }
+                            });
+                        }
+                        return Promise.all(defs.map((def) => def.resolve()));
+                    })
                     .catch(() => Promise.all(defs.map((def) => def.reject())));
             }
         }, 0);
@@ -956,11 +980,58 @@ export class CustomizeWebsiteColorAction extends BuilderAction {
         }
         return getCSSVariableValue(color, style);
     }
+    /**
+     * Returns the previous value(s) to restore on undo, as applying a color can
+     * modify several variables (theme, custom color, gradient).
+     *
+     * @param {Object} params
+     * @param {string} value the value that is about to be applied
+     * @returns {string|Object} the value to apply on undo
+     */
+    getRevertValue({ params, value }) {
+        const { mainParam: color, gradientColor, combinationColor } = params;
+        if (!combinationColor) {
+            return this.getValue({ params });
+        }
+        const style = getHtmlStyle(this.document);
+        const customColor = getCSSVariableValue(color, style);
+        const gradientValue =
+            this.dependencies.customizeWebsite.getWebsiteVariableValue(gradientColor);
+        const oldValues = {};
+        const isGradient = isColorGradient(value);
+        if (customColor || !isGradient) {
+            oldValues[color] = customColor;
+            oldValues[combinationColor] = getCSSVariableValue(combinationColor, style);
+        }
+        if (gradientValue || isGradient) {
+            oldValues[gradientColor] = gradientValue;
+        }
+        return oldValues;
+    }
     async apply({
         params: { mainParam: color, colorType, gradientColor, combinationColor, nullValue },
         value,
     }) {
-        if (gradientColor) {
+        if (typeof value === "object") {
+            // Undo: restore the variables saved by `getRevertValue`.
+            const customizeWebsite = this.dependencies.customizeWebsite;
+            if (color in value) {
+                await customizeWebsite.makeSCSSCusto(
+                    customizeWebsite.getColorPaletteURL(colorType),
+                    { [color]: value[color], [combinationColor]: value[combinationColor] },
+                    nullValue
+                );
+            }
+            if (gradientColor in value) {
+                await customizeWebsite.customizeWebsiteVariables(
+                    { [gradientColor]: value[gradientColor] },
+                    nullValue,
+                    false,
+                    false
+                );
+            }
+            await customizeWebsite.reloadBundles();
+        } else if (gradientColor) {
             let colorValue = "";
             let gradientValue = "";
             if (isColorGradient(value)) {

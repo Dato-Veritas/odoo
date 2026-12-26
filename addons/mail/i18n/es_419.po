@@ -10,8 +10,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server saas~18.4\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:36+0000\n"
-"PO-Revision-Date: 2026-11-20 20:29+0000\n"
+"POT-Creation-Date: 2026-12-18 17:51+0000\n"
+"PO-Revision-Date: 2026-12-10 20:33+0000\n"
 "Last-Translator: \"Fernanda Alvarez (mfar)\" <mfar@odoo.com>\n"
 "Language-Team: Spanish (Latin America) <https://translate.odoo.com/projects/"
 "odoo-19/mail/es_419/>\n"
@@ -1776,6 +1776,12 @@ msgstr "Cargando el contador de archivos..."
 
 #. module: mail
 #. odoo-javascript
+#: code:addons/mail/static/src/core/common/attachment_model.js:0
+msgid "Attachment not found"
+msgstr ""
+
+#. module: mail
+#. odoo-javascript
 #: code:addons/mail/static/src/discuss/core/common/attachment_panel.xml:0
 #: code:addons/mail/static/src/discuss/core/common/thread_actions.js:0
 #: model:ir.model.fields,field_description:mail.field_mail_activity__attachment_ids
@@ -3473,7 +3479,7 @@ msgstr "Días"
 #. module: mail
 #: model:ir.model.fields,field_description:mail.field_mail_tracking_duration_mixin__rotting_days
 msgid "Days Rotting"
-msgstr "Días de deterioro"
+msgstr "Días en inactividad"
 
 #. module: mail
 #: model_terms:ir.ui.view,arch_db:mail.mail_activity_view_search
@@ -3577,6 +3583,7 @@ msgid "Default User"
 msgstr "Usuario predeterminado"
 
 #. module: mail
+#: model:ir.model,name:mail.model_ir_default
 #: model:ir.model.fields,field_description:mail.field_mail_alias__alias_defaults
 #: model:ir.model.fields,field_description:mail.field_mail_alias_mixin__alias_defaults
 #: model:ir.model.fields,field_description:mail.field_mail_alias_mixin_optional__alias_defaults
@@ -3859,6 +3866,7 @@ msgstr "Posponer advertencia"
 #: model:ir.model.fields,field_description:mail.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_config_parameter__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_cron__display_name
+#: model:ir.model.fields,field_description:mail.field_ir_default__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_http__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_mail_server__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_model__display_name
@@ -5465,6 +5473,7 @@ msgstr "ICE:"
 #: model:ir.model.fields,field_description:mail.field_ir_attachment__id
 #: model:ir.model.fields,field_description:mail.field_ir_config_parameter__id
 #: model:ir.model.fields,field_description:mail.field_ir_cron__id
+#: model:ir.model.fields,field_description:mail.field_ir_default__id
 #: model:ir.model.fields,field_description:mail.field_ir_http__id
 #: model:ir.model.fields,field_description:mail.field_ir_mail_server__id
 #: model:ir.model.fields,field_description:mail.field_ir_model__id
@@ -8431,9 +8440,9 @@ msgstr "Solo los administradores pueden exportar mensajes de correo"
 #. module: mail
 #. odoo-python
 #: code:addons/mail/models/mail_message.py:0
-msgid "Only administrators can modify 'model' and 'res_id' fields."
+msgid ""
+"Only administrators can modify 'model', 'res_id' and 'message_type' fields."
 msgstr ""
-"Solo los administradores pueden modificar los campos \"model\" y \"res_id\"."
 
 #. module: mail
 #. odoo-python
@@ -10014,7 +10023,7 @@ msgstr "Buscar roles"
 #. module: mail
 #: model:ir.model.fields,field_description:mail.field_mail_tracking_duration_mixin__is_rotting
 msgid "Rotting"
-msgstr "Deterioro"
+msgstr "En inactividad"
 
 #. module: mail
 #: model:ir.model.fields,field_description:mail.field_discuss_channel__rtc_session_ids
@@ -10121,7 +10130,7 @@ msgstr "Programar líneas"
 #. odoo-javascript
 #: code:addons/mail/static/src/core/web/activity_list_popover.xml:0
 msgid "Schedule activities to help you get things done."
-msgstr "Programe actividades que le ayuden a terminar sus pendientes."
+msgstr "Programa actividades que te ayuden a terminar tus pendientes."
 
 #. module: mail
 #. odoo-javascript
@@ -11450,6 +11459,12 @@ msgstr ""
 #: code:addons/mail/static/src/core/public_web/discuss_content.js:0
 msgid "The avatar has been updated!"
 msgstr "Se actualizó el avatar"
+
+#. module: mail
+#. odoo-python
+#: code:addons/mail/models/discuss/discuss_channel_member.py:0
+msgid "The call invitation must belong to the member's channel."
+msgstr ""
 
 #. module: mail
 #: model:ir.model.constraint,message:mail.constraint_discuss_channel_uuid_unique
@@ -13438,9 +13453,21 @@ msgstr "No tienes permisos para crear un servidor de correo personal."
 
 #. module: mail
 #. odoo-python
+#: code:addons/mail/controllers/attachment.py:0
+msgid "You are not allowed to delete this attachment."
+msgstr ""
+
+#. module: mail
+#. odoo-python
 #: code:addons/mail/models/mail_scheduled_message.py:0
 msgid "You are not allowed to send this scheduled message"
 msgstr "No tiene permitido enviar este mensaje programado"
+
+#. module: mail
+#. odoo-python
+#: code:addons/mail/models/ir_default.py:0
+msgid "You are not allowed to set default values on this model."
+msgstr ""
 
 #. module: mail
 #. odoo-python
@@ -14037,12 +14064,6 @@ msgid "has just assigned you the following activity:"
 msgstr "le acaba de asignar la siguiente actividad:"
 
 #. module: mail
-#. odoo-python
-#: code:addons/mail/wizard/mail_activity_schedule.py:0
-msgid "id"
-msgstr "ID"
-
-#. module: mail
 #. odoo-javascript
 #: code:addons/mail/static/src/core/common/relative_time.js:0
 msgid "in a few seconds"
@@ -14360,6 +14381,14 @@ msgstr "“%(member_name)s” en “%(channel_name)s”"
 #: code:addons/mail/static/src/core/web/activity.js:0
 msgid "“%s”"
 msgstr "\"%s\""
+
+#~ msgid "id"
+#~ msgstr "ID"
+
+#~ msgid "Only administrators can modify 'model' and 'res_id' fields."
+#~ msgstr ""
+#~ "Solo los administradores pueden modificar los campos \"model\" y "
+#~ "\"res_id\"."
 
 #~ msgid ""
 #~ "Shortened language code used as the target for the translation request."

@@ -14,6 +14,7 @@ import { browser } from "@web/core/browser/browser";
 import { cleanZWChars, deduceLinkUrl, normalizeLinkUrlInput } from "./utils";
 import { useColorPicker } from "@web/core/color_picker/color_picker";
 import { CheckBox } from "@web/core/checkbox/checkbox";
+import { isAbsoluteURLInCurrentDomain } from "@html_editor/utils/url";
 
 const DEFAULT_CUSTOM_TEXT_COLOR = "#714B67";
 const DEFAULT_CUSTOM_FILL_COLOR = "#ffffff";
@@ -28,6 +29,8 @@ const formatColor = (color) => {
     }
     return color;
 };
+
+const formatContentColor = (color) => (isCSSVariable(color) ? `var(--${color})` : color);
 
 function useContentChange(el, callback) {
     onMounted(() => {
@@ -116,6 +119,10 @@ export class LinkPopover extends Component {
 
         const computedStyle = this.props.document.defaultView.getComputedStyle(linkElement);
         const currentRelValues = linkElement.rel.split(" ");
+        this.linkPreviewTarget =
+            linkElement.hash?.length && isAbsoluteURLInCurrentDomain(linkElement.href)
+                ? "_self"
+                : "_blank";
         this.state = useState({
             editing: this.props.LinkPopoverState.editing,
             // `.getAttribute("href")` instead of `.href` to keep relative url
@@ -145,6 +152,7 @@ export class LinkPopover extends Component {
             showReplaceTitleBanner: this.props.showReplaceTitleBanner,
             canReplaceTitle: !linkElement.querySelector("img,.fa"),
             showLabel: !linkElement.childElementCount,
+            showUrl: !linkElement.hasAttribute("t-attf-href"),
             stripDomain: true,
             showAdvancedOptions: false,
             relAttributeOptions: {
@@ -666,7 +674,7 @@ export class LinkPopover extends Component {
 
         const borderColor = this.customBorderColorState.selectedColor;
         customStyles += `border-width: ${this.state.customBorderSize}px; `;
-        customStyles += `border-color: ${formatColor(borderColor)}; `;
+        customStyles += `border-color: ${formatContentColor(borderColor)}; `;
         customStyles += `border-style: ${this.state.customBorderStyle}; `;
 
         return customStyles;
@@ -695,7 +703,12 @@ export class LinkPopover extends Component {
     }
 
     isLogoutUrl() {
-        return !!this.state.url.match(/\/web\/session\/logout\b/);
+        return (
+            !!this.state.url.match(/\/web\/session\/logout\b/) ||
+            !!this.state.url.match(/\/hr_attendance\/kiosk_mode_menu\/\d+/) ||
+            !!this.state.url.match(/\/hr_attendance\/[0-9a-f]{32}/) ||
+            !!this.state.url.match(/\/hr_attendance\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}/)
+        );
     }
     isAttachmentUrl() {
         return !!this.state.url.match(/\/web\/content\/\d+/);

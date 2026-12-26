@@ -19,7 +19,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:36+0000\n"
+"POT-Creation-Date: 2026-12-18 17:51+0000\n"
 "PO-Revision-Date: 2026-08-02 12:44+0000\n"
 "Last-Translator: Deleted User <noreply+31@weblate.org>\n"
 "Language-Team: Vietnamese <https://translate.odoo.com/projects/odoo-19/mail/"
@@ -1762,6 +1762,12 @@ msgstr "Số lượng tệp đính kèm"
 #: code:addons/mail/static/src/chatter/web/chatter.xml:0
 msgid "Attachment counter loading..."
 msgstr "Đang tải bộ đếm tệp đính kèm..."
+
+#. module: mail
+#. odoo-javascript
+#: code:addons/mail/static/src/core/common/attachment_model.js:0
+msgid "Attachment not found"
+msgstr ""
 
 #. module: mail
 #. odoo-javascript
@@ -3545,6 +3551,7 @@ msgid "Default User"
 msgstr "Người dùng mặc định"
 
 #. module: mail
+#: model:ir.model,name:mail.model_ir_default
 #: model:ir.model.fields,field_description:mail.field_mail_alias__alias_defaults
 #: model:ir.model.fields,field_description:mail.field_mail_alias_mixin__alias_defaults
 #: model:ir.model.fields,field_description:mail.field_mail_alias_mixin_optional__alias_defaults
@@ -3827,6 +3834,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:mail.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_config_parameter__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_cron__display_name
+#: model:ir.model.fields,field_description:mail.field_ir_default__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_http__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_mail_server__display_name
 #: model:ir.model.fields,field_description:mail.field_ir_model__display_name
@@ -5407,6 +5415,7 @@ msgstr "ICE:"
 #: model:ir.model.fields,field_description:mail.field_ir_attachment__id
 #: model:ir.model.fields,field_description:mail.field_ir_config_parameter__id
 #: model:ir.model.fields,field_description:mail.field_ir_cron__id
+#: model:ir.model.fields,field_description:mail.field_ir_default__id
 #: model:ir.model.fields,field_description:mail.field_ir_http__id
 #: model:ir.model.fields,field_description:mail.field_ir_mail_server__id
 #: model:ir.model.fields,field_description:mail.field_ir_model__id
@@ -8351,8 +8360,9 @@ msgstr "Chỉ quản trị viên mới được phép xuất nội dung thư"
 #. module: mail
 #. odoo-python
 #: code:addons/mail/models/mail_message.py:0
-msgid "Only administrators can modify 'model' and 'res_id' fields."
-msgstr "Chỉ quản trị viên mới có thể sửa đổi các trường 'model' và 'res_id'."
+msgid ""
+"Only administrators can modify 'model', 'res_id' and 'message_type' fields."
+msgstr ""
 
 #. module: mail
 #. odoo-python
@@ -11334,6 +11344,12 @@ msgid "The avatar has been updated!"
 msgstr "Avatar đã được cập nhật!"
 
 #. module: mail
+#. odoo-python
+#: code:addons/mail/models/discuss/discuss_channel_member.py:0
+msgid "The call invitation must belong to the member's channel."
+msgstr ""
+
+#. module: mail
 #: model:ir.model.constraint,message:mail.constraint_discuss_channel_uuid_unique
 msgid "The channel UUID must be unique"
 msgstr "Kênh UUID phải là duy nhất"
@@ -13303,9 +13319,21 @@ msgstr ""
 
 #. module: mail
 #. odoo-python
+#: code:addons/mail/controllers/attachment.py:0
+msgid "You are not allowed to delete this attachment."
+msgstr ""
+
+#. module: mail
+#. odoo-python
 #: code:addons/mail/models/mail_scheduled_message.py:0
 msgid "You are not allowed to send this scheduled message"
 msgstr "Bạn không được phép gửi tin nhắn đã lên lịch này"
+
+#. module: mail
+#. odoo-python
+#: code:addons/mail/models/ir_default.py:0
+msgid "You are not allowed to set default values on this model."
+msgstr ""
 
 #. module: mail
 #. odoo-python
@@ -13898,12 +13926,6 @@ msgid "has just assigned you the following activity:"
 msgstr "vừa phân công cho bạn hoạt động sau:"
 
 #. module: mail
-#. odoo-python
-#: code:addons/mail/wizard/mail_activity_schedule.py:0
-msgid "id"
-msgstr "id"
-
-#. module: mail
 #. odoo-javascript
 #: code:addons/mail/static/src/core/common/relative_time.js:0
 msgid "in a few seconds"
@@ -14221,6 +14243,13 @@ msgstr "“%(member_name)s” trong “%(channel_name)s”"
 #: code:addons/mail/static/src/core/web/activity.js:0
 msgid "“%s”"
 msgstr ""
+
+#~ msgid "id"
+#~ msgstr "id"
+
+#~ msgid "Only administrators can modify 'model' and 'res_id' fields."
+#~ msgstr ""
+#~ "Chỉ quản trị viên mới có thể sửa đổi các trường 'model' và 'res_id'."
 
 #~ msgid ""
 #~ "Shortened language code used as the target for the translation request."

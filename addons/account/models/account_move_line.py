@@ -581,7 +581,7 @@ class AccountMoveLine(models.Model):
                     name = f'{line.move_id.ref} - {line.move_id.payment_reference}'
                 elif line.move_id.payment_reference:
                     name = line.move_id.payment_reference
-                elif line.move_id.move_type in ['in_invoice', 'in_refund'] and line.move_id.ref:
+                elif line.move_id.is_purchase_document(include_receipts=True) and line.move_id.ref:
                     name = line.move_id.ref
                 else:
                     name = False
@@ -915,7 +915,7 @@ class AccountMoveLine(models.Model):
         for line in self:
             line.sequence = seq_map.get(line.display_type, 100)
 
-    @api.depends('quantity', 'discount', 'price_unit', 'tax_ids', 'currency_id', 'amount_currency')
+    @api.depends('quantity', 'discount', 'price_unit', 'tax_ids', 'currency_id', 'amount_currency', 'extra_tax_data')
     def _compute_totals(self):
         """ Compute 'price_subtotal' / 'price_total' outside of `_sync_tax_lines` because those values must be visible for the
         user on the UI with draft moves and the dynamic lines are synchronized only when saving the record.
@@ -1007,7 +1007,15 @@ class AccountMoveLine(models.Model):
             else:
                 line.discount_allocation_key = False
 
-    @api.depends('account_id', 'company_id', 'currency_rate', 'move_id.line_ids.account_id', 'move_id.line_ids.discount', 'move_id.line_ids.analytic_distribution')
+    @api.depends(
+        'account_id', 'company_id', 'currency_rate',
+        'move_id.line_ids.account_id',
+        'move_id.line_ids.discount',
+        'move_id.line_ids.quantity',
+        'move_id.line_ids.price_unit',
+        'move_id.line_ids.tax_ids',
+        'move_id.line_ids.analytic_distribution',
+    )
     def _compute_discount_allocation_needed(self):
         def _get_discount_before_rounding(line):
             base_line = line.move_id._prepare_product_base_line_for_taxes_computation(line)
@@ -1426,6 +1434,8 @@ class AccountMoveLine(models.Model):
 
     @api.onchange('product_id')
     def _inverse_product_id(self):
+        if self.env.context.get('first_onchange_call') and self.account_id:
+            return
         if self.product_id or not self.account_id:
             self._conditional_add_to_compute('account_id', lambda line: (
                 line.display_type == 'product' and line.move_id.is_invoice(True)
@@ -1897,6 +1907,21 @@ class AccountMoveLine(models.Model):
                     lines_to_unreconcile += line
                     st_lines_to_unreconcile += (line.matched_debit_ids.debit_move_id + line.matched_credit_ids.credit_move_id).statement_line_id
 
+            # A draft invoice must not stay reconciled with lines of another commercial partner
+            # once its partner changes.
+            if (
+                line.matching_number
+                and line.parent_state == 'draft'
+                and line.move_id.is_invoice(include_receipts=True)
+                and self.env['account.move']._field_will_change(line, vals, 'partner_id')
+            ):
+                new_commercial_partner = self.env['res.partner'].browse(vals['partner_id']).commercial_partner_id
+                partials = line.matched_debit_ids + line.matched_credit_ids
+                counterparts = (partials.debit_move_id | partials.credit_move_id) - line
+                if counterparts.partner_id.commercial_partner_id - new_commercial_partner:
+                    lines_to_unreconcile += line
+                    st_lines_to_unreconcile += counterparts.statement_line_id
+
         lines_to_unreconcile.remove_move_reconcile()
         for st_line in st_lines_to_unreconcile:
             try:
@@ -1927,7 +1952,7 @@ class AccountMoveLine(models.Model):
                         continue # We don't want to track related field.
                     if hasattr(field, 'tracking') and field.tracking:
                         tracking_fields.append(value)
-                ref_fields = self.env['account.move.line'].fields_get(tracking_fields)
+                ref_fields = self.env['account.move.line'].fields_get(tracking_fields) if tracking_fields else {}
 
                 # Get initial values for each line
                 move_initial_values = {}
@@ -2644,10 +2669,23 @@ class AccountMoveLine(models.Model):
         all_fully_reconciled_aml_ids = set()
         all_results = []
 
+        def is_exchange_line(aml):
+            # Lines only fixing the amount in company currency are matched first, whatever their date.
+            values = amls_values_map[aml]
+            currency = aml._get_reconciliation_aml_field_value('currency_id', shadowed_aml_values)
+            return (
+                currency != aml.company_currency_id
+                and currency.is_zero(values['amount_residual_currency'])
+                and not aml.company_currency_id.is_zero(values['amount_residual'])
+            )
+
         def process_amls(amls):
             remaining_amls = amls.filtered(lambda aml: aml.id not in all_fully_reconciled_aml_ids)
-            if len(remaining_amls.mapped('partner_id')) > 1:
-                remaining_amls = remaining_amls.sorted(lambda aml: (aml.partner_id and aml.partner_id.id) or False)
+            sort_by_partner = len(remaining_amls.mapped('partner_id')) > 1
+            remaining_amls = remaining_amls.sorted(lambda aml: (
+                sort_by_partner and ((aml.partner_id and aml.partner_id.id) or False),
+                not is_exchange_line(aml),
+            ))
             amls_results, fully_reconciled_aml_ids = self._prepare_reconciliation_amls(
                 [
                     amls_values_map[aml]

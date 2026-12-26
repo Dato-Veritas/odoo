@@ -1074,7 +1074,9 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesDownPayment):
             },
         )
 
-        self.assertAlmostEqual(dp_lines[0]['price_unit'], 1000.0, 2)
+        self.assertEqual(len(dp_lines), 2)
+        self.assertAlmostEqual(dp_lines[0]['price_unit'], 1070.71, 2)
+        self.assertAlmostEqual(dp_lines[1]['price_unit'], -70.71, 2)
 
     def test_down_payment_account_prediction(self):
         """ The down payment account prediction should be determined by the db history and shouldn't
@@ -1266,3 +1268,118 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesDownPayment):
             {'balance': 1600.0},
             {'balance': 240.0},
         ])
+
+    def _test_unit_price_sync_in_down_payment_with_distributed_rounding(self, line_a_values, line_b_values, line_c_values):
+        """
+        Test that the unit price is based on the final subtotal when the subtotal is adapted
+        by a tax rounding in a down payment.
+        """
+        self.env.company.tax_calculation_rounding_method = 'round_globally'
+        tax_18 = self.percent_tax(18.0)
+        tax_0_a = self.percent_tax(0.0)
+        tax_0_b = self.percent_tax(0.0)
+        product_a = self._create_product(taxes_id=tax_18)
+        product_b = self._create_product(taxes_id=tax_0_a)
+        product_c = self._create_product(taxes_id=tax_0_b)
+
+        so = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [
+                Command.create({'product_id': product_a.id, **line_a_values}),
+                Command.create({'product_id': product_b.id, **line_b_values}),
+                Command.create({'product_id': product_c.id, **line_c_values}),
+            ],
+        })
+        so.action_confirm()
+
+        dp_invoice = self._create_down_payment_invoice(so, 'percent', 40)
+        self.assertRecordValues(dp_invoice, [{
+            'amount_untaxed': 187.62,
+            'amount_tax': 26.68,
+            'amount_total': 214.30,
+        }])
+        self.assertRecordValues(dp_invoice.invoice_line_ids, [
+            {'tax_ids': tax_18.ids, 'quantity': 1.0, 'discount': 0.0, 'price_unit': 148.18000000000004, 'price_subtotal': 148.18},
+            {'tax_ids': tax_0_a.ids, 'quantity': 1.0, 'discount': 0.0, 'price_unit': 22.035373200000002, 'price_subtotal': 22.04},
+            {'tax_ids': tax_0_b.ids, 'quantity': 1.0, 'discount': 0.0, 'price_unit': 17.3963472, 'price_subtotal': 17.40},
+        ])
+
+    def test_unit_price_sync_in_down_payment(self):
+        self._test_unit_price_sync_in_down_payment_with_distributed_rounding(
+            {'product_uom_qty': 1.0, 'price_unit': 370.475},
+            {'product_uom_qty': 1.0, 'price_unit': 55.088433},
+            {'product_uom_qty': 1.0, 'price_unit': 43.490868},
+        )
+
+    def test_unit_price_sync_in_down_payment_with_discount(self):
+        self._test_unit_price_sync_in_down_payment_with_distributed_rounding(
+            {'discount': 50.0, 'price_unit': 740.95},
+            {'discount': 50.0, 'price_unit': 110.176866},
+            {'discount': 50.0, 'price_unit': 86.981736},
+        )
+
+    def test_unit_price_sync_in_down_payment_with_quantity(self):
+        self._test_unit_price_sync_in_down_payment_with_distributed_rounding(
+            {'product_uom_qty': 5.0, 'price_unit': 74.095},
+            {'product_uom_qty': 3.0, 'price_unit': 18.362811},
+            {'product_uom_qty': 4.0, 'price_unit': 10.872717},
+        )
+
+    def test_downpayment_invoiced_qty_changes_despite_exchange_rate_change(self):
+        """Tests if the invoiced qty field of the down payment SOL changes properly
+        when enough time has passed between the down payment invoice and final invoice
+        to have a different currency exchange rate at those two points in time
+        """
+        product = self.company_data['product_order_cost']
+        tax_15 = self.percent_tax(15.0)
+
+        with freeze_time('2016-01-01'):
+            self.foreign_currency_pricelist.currency_id = self.other_currency
+            so = self.env['sale.order'].create({
+                'partner_id': self.partner_a.id,
+                'currency_id': self.other_currency.id,
+                'pricelist_id': self.foreign_currency_pricelist.id,
+                'order_line': [
+                    Command.create({
+                        'product_id': product.id,
+                        'price_unit': 1200.0,
+                        'tax_ids': [Command.set(tax_15.ids)],
+                    }),
+                ],
+            })
+            so.action_confirm()
+
+            # Down payment invoice at rate 3.0.
+            wizard = (
+                self.env['sale.advance.payment.inv']
+                .with_context(active_model=so._name, active_ids=so.ids)
+                .create({
+                    'advance_payment_method': 'percentage',
+                    'amount': 30,
+                })
+            )
+            action_values = wizard.create_invoices()
+            dp_invoice = self.env['account.move'].browse(action_values['res_id'])
+            dp_invoice.action_post()
+
+        so_dp_line = so.order_line.filtered(lambda line: line.is_downpayment and not line.display_type)
+        dp_invoice_dp_line = dp_invoice.invoice_line_ids.filtered(lambda line: line.display_type == 'product')
+        self.assertEqual(dp_invoice_dp_line.currency_rate, 3.0)
+        self.assertEqual(so_dp_line.qty_invoiced, 1.0)
+
+        # Final invoice at rate 2.0.
+        with freeze_time('2017-01-01'):
+            wizard = (
+                self.env['sale.advance.payment.inv']
+                .with_context(active_model=so._name, active_ids=so.ids)
+                .create({'advance_payment_method': 'delivered'})
+            )
+            action_values = wizard.create_invoices()
+            final_invoice = self.env['account.move'].browse(action_values['res_id'])
+            final_invoice.action_post()
+
+        final_invoice_dp_line = final_invoice.invoice_line_ids.filtered(
+            lambda line: line.is_downpayment and line.display_type == 'product'
+        )
+        self.assertEqual(final_invoice_dp_line.currency_rate, 2.0)
+        self.assertFalse(so_dp_line.qty_invoiced)

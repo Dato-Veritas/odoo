@@ -45,7 +45,8 @@ class StockMove(models.Model):
     def _compute_description_picking(self):
         super()._compute_description_picking()
         for move in self:
-            if move.purchase_line_id and not move.description_picking_manual:
+            # A dropship delivery slip is read by the end customer: no vendor data on it.
+            if move.purchase_line_id and not move.description_picking_manual and not move._is_dropshipped():
                 current_description = move.description_picking
                 product = move.product_id.with_context(lang=move._get_lang())
                 has_receipt_description = bool(product._get_picking_description(move.picking_type_id))
@@ -70,13 +71,17 @@ class StockMove(models.Model):
     def _action_synch_order(self):
         purchase_order_lines_vals = []
         for move in self:
-            purchase_order = move.picking_id.purchase_id or move.picking_id.return_id.purchase_id
             # Creates new PO line only when pickings linked to a purchase order and
             # for moves with qty. done and not already linked to a PO line.
-            if not purchase_order \
-                or (move.location_id.usage not in ['supplier', 'transit'] and not (move.location_dest_id.usage == 'supplier' and move.to_refund)) \
+            if (move.location_id.usage not in ['supplier', 'transit'] and not (move.location_dest_id.usage == 'supplier' and move.to_refund)) \
                 or move.purchase_line_id \
                 or not move.picked:
+                continue
+            picking = move.picking_id
+            purchase_order = picking.move_ids.purchase_line_id.order_id[:1] \
+                or picking.backorder_ids.move_ids.purchase_line_id.order_id[:1] \
+                or picking.return_id.purchase_id
+            if not purchase_order:
                 continue
             product = move.product_id
             if line := purchase_order.order_line.filtered(lambda l: l.product_id == product):
@@ -96,6 +101,16 @@ class StockMove(models.Model):
             if product.purchase_method == 'purchase':
                 # No unit price if the product is purchased on the ordered qty.
                 po_line_vals['price_unit'] = 0
+            elif product._select_seller(
+                partner_id=purchase_order.partner_id,
+                quantity=abs(quantity),
+                date=max(fields.Date.context_today(move, timestamp=purchase_order.date_order), fields.Date.context_today(move)),
+                uom_id=move.product_uom,
+                params={'order_id': purchase_order, 'force_uom': True},
+            ):
+                seller_vals = self.env['purchase.order.line'].with_context(procurement_values={'force_uom': True})._prepare_purchase_order_line(
+                    product, abs(quantity), move.product_uom, purchase_order.company_id, purchase_order.partner_id, purchase_order)
+                po_line_vals.update(price_unit=seller_vals['price_unit'], discount=seller_vals['discount'])
             purchase_order_lines_vals.append(po_line_vals)
         if purchase_order_lines_vals:
             self.env['purchase.order.line'].with_context(bypass_move_update=True).create(purchase_order_lines_vals)
@@ -225,7 +240,17 @@ class StockMove(models.Model):
 
     def _get_value_from_bill(self, aml):
         self.ensure_one()
-        return aml.company_id.currency_id.round(aml.price_subtotal / aml.currency_rate)
+        value = aml.price_subtotal
+        if aml.tax_ids:
+            value = aml.tax_ids.compute_all(
+                aml.price_unit * (1 - (aml.discount or 0.0) / 100.0),
+                currency=aml.currency_id,
+                quantity=aml.quantity,
+                product=aml.product_id,
+                partner=aml.partner_id,
+                rounding_method="round_globally",
+            )['total_void']
+        return aml.company_id.currency_id.round(value / aml.currency_rate)
 
     def _get_quantity_from_bill(self, aml, quantity):
         self.ensure_one()
@@ -234,6 +259,28 @@ class StockMove(models.Model):
     def _get_cost_ratio(self, quantity):
         self.ensure_one()
         return quantity
+
+    def _get_price_unit_dropshipped(self):
+        """ Value the moves linked to a purchase line at the purchase line's price. """
+        purchase_moves = self.filtered('purchase_line_id')
+        other_moves = self - purchase_moves
+        total_value = 0.0
+        total_qty = 0.0
+        for move in purchase_moves:
+            qty = move.product_uom._compute_quantity(move.quantity, move.product_id.uom_id)
+            if not qty:
+                continue
+            price_unit = move.purchase_line_id.with_context(conversion_date=move.date)._get_stock_move_price_unit()
+            total_value += price_unit * qty
+            total_qty += qty
+        if other_moves:
+            other_qty = sum(
+                move.product_uom._compute_quantity(move.quantity, move.product_id.uom_id)
+                for move in other_moves
+            )
+            total_value += super(StockMove, other_moves)._get_price_unit_dropshipped() * other_qty
+            total_qty += other_qty
+        return total_value / total_qty if total_qty else 0
 
     def _get_value_from_quotation(self, quantity, at_date=None):
         # TODO: Start from global value

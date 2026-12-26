@@ -4,10 +4,10 @@
 from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import tagged
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from odoo.addons.stock_account.tests.common import TestStockValuationCommon
 
 
-class TestAngloSaxonCommon(AccountTestInvoicingCommon):
+class TestAngloSaxonCommon(TestStockValuationCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -16,14 +16,12 @@ class TestAngloSaxonCommon(AccountTestInvoicingCommon):
         cls.PosMakePayment = cls.env['pos.make.payment']
         cls.PosOrder = cls.env['pos.order']
         cls.Statement = cls.env['account.bank.statement']
-        cls.company = cls.env.company
-        cls.warehouse = cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1)
-        cls.partner = cls.env['res.partner'].create({'name': 'Partner 1'})
+        cls.partner = cls.vendor
         cls.category = cls.env.ref('product.product_category_services')
         cls.category = cls.category.copy({'name': 'New category','property_valuation': 'real_time'})
-        cls.account = cls.env['account.account'].create({'name': 'Receivable', 'code': 'RCV00', 'account_type': 'asset_receivable', 'reconcile': True})
-        account_expense = cls.env['account.account'].create({'name': 'Expense', 'code': 'EXP00', 'account_type': 'expense', 'reconcile': True})
-        account_income = cls.env['account.account'].create({'name': 'Income', 'code': 'INC00', 'account_type': 'income', 'reconcile': True})
+        cls.account = cls.account_receivable
+        account_expense = cls.account_expense
+        account_income = cls.account_income
         account_valuation = cls.env['account.account'].create({'name': 'Valuation', 'code': 'STV00', 'account_type': 'expense', 'reconcile': True})
         cls.partner.property_account_receivable_id = cls.account
         cls.category.property_account_income_categ_id = account_income
@@ -138,17 +136,19 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         # check fifo Costing Method of product.category
         self.product.categ_id.property_cost_method = 'fifo'
         self.product.standard_price = 5.0
-        self.env['stock.quant'].with_context(inventory_mode=True).create({
-            'product_id': self.product.id,
-            'inventory_quantity': 5.0,
-            'location_id': self.warehouse.lot_stock_id.id,
-        }).action_apply_inventory()
+        self._inventory(
+            product=self.product,
+            qty=5,
+            location=self.warehouse.lot_stock_id,
+            inventory_mode=True,
+        ).action_apply_inventory()
         self.product.standard_price = 1.0
-        self.env['stock.quant'].with_context(inventory_mode=True).create({
-            'product_id': self.product.id,
-            'inventory_quantity': 10.0,
-            'location_id': self.warehouse.lot_stock_id.id,
-        }).action_apply_inventory()
+        self._inventory(
+            product=self.product,
+            qty=10,
+            location=self.warehouse.lot_stock_id,
+            inventory_mode=True,
+        ).action_apply_inventory()
         self.assertEqual(self.product.total_value, 30, "Value should be (5*5 + 5*1) = 30")
         self.assertEqual(self.product.virtual_available, 10)
 
@@ -408,6 +408,43 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         order.action_pos_order_invoice()
         self.assertEqual(len(order.picking_ids), 1, "Repeated call must not create a duplicate picking")
 
+    def test_invoice_wizard_picking_update_stock_at_closing(self):
+        """Invoicing an order with the invoice wizard while the session is open must
+        create its picking, without costing it again in the closing entry."""
+        self.company.point_of_sale_update_stock_quantities = 'closing'
+
+        self.pos_config.open_ui()
+        session = self.pos_config.current_session_id
+        order = self.PosOrder.create({
+            'company_id': self.company.id,
+            'partner_id': self.partner.id,
+            'session_id': session.id,
+            'lines': [Command.create({
+                'product_id': self.product.id,
+                'price_unit': 450,
+                'qty': 1.0,
+                'price_subtotal': 450,
+                'price_subtotal_incl': 450,
+            })],
+            'amount_total': 450,
+            'amount_tax': 0,
+            'amount_paid': 0,
+            'amount_return': 0,
+        })
+        payment_context = {'active_ids': order.ids, 'active_id': order.id}
+        self.PosMakePayment.with_context(payment_context).create({
+            'amount': 450.0,
+            'payment_method_id': self.cash_payment_method.id,
+        }).with_context(payment_context).check()
+
+        self.env['pos.make.invoice'].with_context(active_ids=order.ids).create({}).action_create_invoices()
+        session.post_closing_cash_details(450.0)
+        session.close_session_from_ui()
+
+        self.assertEqual(order.picking_ids.state, 'done')
+        expense_account = self.category.property_account_expense_categ_id
+        self.assertFalse(session.move_id.line_ids.filtered(lambda l: l.account_id == expense_account))
+
     def test_action_pos_order_invoice_with_discount(self):
         """This test make sure that the line containing 'Discoun from' is correctly added to the invoice"""
 
@@ -434,7 +471,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
                 'product_id': self.product.id,
                 'price_unit': 95,
                 'qty': 1.0,
-                'tax_ids': [(6, 0, self.tax_purchase_a.ids)],
+                'tax_ids': [(6, 0, self.env.company.account_purchase_tax_id.ids)],
                 'price_subtotal': 90.25,
                 'price_subtotal_incl': 103.79,
                 'discount': 5,
@@ -531,6 +568,75 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
             {'product_id': self.product.id, 'credit': 20.0},
             {'product_id': product2.id, 'credit': 100.0},
         ])
+
+    def test_cogs_serial_product_without_serial_number(self):
+        """
+        Check that closing a session posts the COGS of a serial tracked product sold
+        without serial number, and that delivering it afterwards doesn't post them again
+        """
+        self.product.write({'tracking': 'serial', 'standard_price': 100})
+        product_in_stock = self.env['product.product'].create({
+            'name': 'Product in stock',
+            'categ_id': self.category.id,
+            'standard_price': 20,
+            'available_in_pos': True,
+            'is_storable': True,
+            'tracking': 'serial',
+        })
+        lot = self.env['stock.lot'].create({'name': 'SN2', 'product_id': product_in_stock.id})
+        self.env['stock.quant']._update_available_quantity(product_in_stock, self.warehouse.lot_stock_id, 1, lot_id=lot)
+        self.company.action_close_stock_valuation(auto_post=True)
+
+        self.pos_config.open_ui()
+        session = self.pos_config.current_session_id
+        session.set_opening_control(0, None)
+        pos_order = self.PosOrder.create({
+            'company_id': self.company.id,
+            'partner_id': self.partner.id,
+            'session_id': session.id,
+            'lines': [Command.create({
+                'product_id': self.product.id,
+                'price_unit': 200,
+                'qty': 1.0,
+                'price_subtotal': 200,
+                'price_subtotal_incl': 200,
+            }), Command.create({
+                'product_id': product_in_stock.id,
+                'price_unit': 100,
+                'qty': 1.0,
+                'price_subtotal': 100,
+                'price_subtotal_incl': 100,
+                'pack_lot_ids': [Command.create({'lot_name': 'SN2'})],
+            })],
+            'amount_total': 300,
+            'amount_tax': 0,
+            'amount_paid': 0,
+            'amount_return': 0,
+            'last_order_preparation_change': '{}',
+        })
+        context_make_payment = {"active_ids": [pos_order.id], "active_id": pos_order.id}
+        self.PosMakePayment.with_context(context_make_payment).create({
+            'amount': 300.0,
+            'payment_method_id': self.cash_payment_method.id,
+        }).with_context(active_id=pos_order.id).check()
+        session.post_closing_cash_details(300.0)
+        session.close_session_from_ui()
+
+        expense_line = session.move_id.line_ids.filtered(lambda l: l.account_id == self.category.property_account_expense_categ_id)
+        self.assertEqual(expense_line.debit, 120.0)
+
+        # set the serial number afterwards and deliver it
+        move = pos_order.picking_ids.move_ids.filtered(lambda m: m.product_id == self.product)
+        move.move_line_ids = [Command.create({
+            'product_id': self.product.id,
+            'lot_name': 'SN1',
+            'quantity': 1,
+            'location_id': move.location_id.id,
+            'location_dest_id': move.location_dest_id.id,
+        })]
+        move.picking_id.button_validate()
+        with self.assertRaisesRegex(UserError, "Everything is correctly closed"):
+            self.company.action_close_stock_valuation(auto_post=True)
 
     def test_cogs_with_ship_later_invoicing(self):
         # This test will check that the correct journal entries are created when an order use ship later and is invoiced

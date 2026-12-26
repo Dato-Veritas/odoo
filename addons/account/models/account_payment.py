@@ -1139,10 +1139,13 @@ class AccountPayment(models.Model):
                 raise UserError(_(
                     "To record payments with %(method_name)s, the recipient bank account must be manually validated. "
                     "You should go on the partner bank account of %(partner)s in order to validate it.",
-                    method_name=self.payment_method_line_id.name,
+                    method_name=payment.payment_method_line_id.name,
                     partner=payment.partner_id.display_name,
                 ))
-        self.filtered(lambda pay: pay.outstanding_account_id.account_type == 'asset_cash').state = 'paid'
+        self.filtered(
+            lambda pay: (pay.state in {False, 'draft'} or (pay.state == 'in_process' and pay.move_id.state == 'draft'))
+            and pay.outstanding_account_id.account_type == 'asset_cash'
+        ).state = 'paid'
         # Avoid going back one state when clicking on the confirm action in the payment list view and having paid expenses selected
         # We need to set values to each payment to avoid recomputation later
         self.filtered(lambda pay: pay.state in {False, 'draft', 'in_process'}).state = 'in_process'

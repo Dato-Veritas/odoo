@@ -14,7 +14,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 17:37+0000\n"
+"POT-Creation-Date: 2026-12-18 17:51+0000\n"
 "PO-Revision-Date: 2026-08-06 19:11+0000\n"
 "Last-Translator: Anonymous <noreply@weblate.org>\n"
 "Language-Team: Uzbek <https://translate.odoo.com/projects/odoo-19/account/uz/"
@@ -160,16 +160,6 @@ msgid ""
 msgstr ""
 "%(attachment_name)s (%(user)s tomonidan %(date)s sanasida ajratilgan)%"
 "(attachment_extension)s"
-
-#. module: account
-#. odoo-python
-#: code:addons/account/models/account_move.py:0
-#, fuzzy
-msgid ""
-"%(auto_post_name)s auto-posting enabled. Next accounting date: %(move_date)s."
-msgstr ""
-"%(auto_post_name)s uchun avtomatik joylashtirish yoqilgan. Keyingi hisob-"
-"kitob sanasi: %(move_date)s."
 
 #. module: account
 #. odoo-python
@@ -4359,6 +4349,7 @@ msgstr "Aprel"
 #: model_terms:ir.ui.view,arch_db:account.view_account_journal_search
 #: model_terms:ir.ui.view,arch_db:account.view_account_position_filter
 #: model_terms:ir.ui.view,arch_db:account.view_account_position_form
+#: model_terms:ir.ui.view,arch_db:account.view_account_reconcile_model_form
 #: model_terms:ir.ui.view,arch_db:account.view_account_reconcile_model_search
 #: model_terms:ir.ui.view,arch_db:account.view_payment_term_form
 #: model_terms:ir.ui.view,arch_db:account.view_payment_term_search
@@ -4554,6 +4545,14 @@ msgid ""
 msgstr ""
 "Ehtimoliy takror aniqlangani sababli bu hisob-fakturada avtomatik "
 "joylashtirish o‘chirildi."
+
+#. module: account
+#. odoo-python
+#: code:addons/account/models/account_move.py:0
+msgid ""
+"Auto-posting enabled: %(auto_post_name)s. Next accounting date: %"
+"(move_date)s."
+msgstr ""
 
 #. module: account
 #: model:ir.model.fields,field_description:account.field_res_company__autopost_bills
@@ -8991,6 +8990,12 @@ msgid "EU Intra-community Distance Selling"
 msgstr "Yevropa Ittifoqi ichki hamjamiyat masofaviy savdosi"
 
 #. module: account
+#. odoo-python
+#: code:addons/account/models/res_config_settings.py:0
+msgid "EU OSS tax mapping has been successfully activated and updated."
+msgstr ""
+
+#. module: account
 #: model:account.incoterms,name:account.incoterm_EXW
 #, fuzzy
 msgid "EX WORKS"
@@ -10421,6 +10426,7 @@ msgstr "Mebel va jihozlar"
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_account_invoice_filter
 #: model_terms:ir.ui.view,arch_db:account.view_account_payment_search
+#: model_terms:ir.ui.view,arch_db:account.view_partner_bank_search_inherit
 #, fuzzy
 msgid "Future Activities"
 msgstr "Kelajakdagi faoliyatlar"
@@ -13121,6 +13127,7 @@ msgstr "Kechikkan"
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_account_invoice_filter
 #: model_terms:ir.ui.view,arch_db:account.view_account_payment_search
+#: model_terms:ir.ui.view,arch_db:account.view_partner_bank_search_inherit
 #, fuzzy
 msgid "Late Activities"
 msgstr "Kechiktirilgan faoliyatlar"
@@ -14121,6 +14128,7 @@ msgstr "Hujjat turiga qarab narxni balansga aylantirish koeffitsienti"
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_account_invoice_filter
 #: model_terms:ir.ui.view,arch_db:account.view_account_payment_search
+#: model_terms:ir.ui.view,arch_db:account.view_partner_bank_search_inherit
 #, fuzzy
 msgid "My Activities"
 msgstr "Mening faoliyatlarim"
@@ -17917,6 +17925,11 @@ msgid "Sanitized Account Number"
 msgstr "Xavfsizlashtirilgan hisob raqami"
 
 #. module: account
+#: model:ir.model.fields,field_description:account.field_account_bank_statement_line__sanitized_account_number
+msgid "Sanitized Bank Account Number"
+msgstr ""
+
+#. module: account
 #: model_terms:ir.ui.view,arch_db:account.res_company_form_view_onboarding
 #: model_terms:ir.ui.view,arch_db:account.res_company_view_form_terms
 #, fuzzy
@@ -20948,9 +20961,8 @@ msgstr "Muvofiqlashtirish modeli faqat tanlangan jurnallardan foydalaniladi."
 #. module: account
 #. odoo-python
 #: code:addons/account/models/account_move.py:0
-#, fuzzy
-msgid "The recurrence will end on %s (included)."
-msgstr "Takrorlanish %s da tugaydi (shu kun ham kiradi)."
+msgid "The recurrence will end on %(date)s (included)."
+msgstr ""
 
 #. module: account
 #. odoo-python
@@ -21022,12 +21034,6 @@ msgstr ""
 msgid "The sections defined on a report cannot have sections themselves."
 msgstr ""
 "Hisobotda belgilangan bo‘limlar o‘z ichiga boshqa bo‘limlarni ola olmaydi."
-
-#. module: account
-#: model_terms:ir.ui.view,arch_db:account.validate_account_move_view
-#, fuzzy
-msgid "The selected"
-msgstr "Tanlangan"
 
 #. module: account
 #: model:ir.model.fields,help:account.field_account_secure_entries_wizard__hash_date
@@ -21694,13 +21700,10 @@ msgstr "Bu harakat %(date)s da avtomatik joylashtirilishi uchun sozlangan"
 #. module: account
 #. odoo-python
 #: code:addons/account/models/account_move.py:0
-#, fuzzy
 msgid ""
-"This move is configured to be posted automatically at the accounting date: "
-"%s."
+"This move is configured to be posted automatically at the accounting date: %"
+"(date)s."
 msgstr ""
-"Bu harakat buxgalteriya sanasida avtomatik joylashtirilishi uchun sozlangan: "
-"%s."
 
 #. module: account
 #. odoo-python
@@ -21933,6 +21936,7 @@ msgstr "Bugun"
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_account_invoice_filter
 #: model_terms:ir.ui.view,arch_db:account.view_account_payment_search
+#: model_terms:ir.ui.view,arch_db:account.view_partner_bank_search_inherit
 #, fuzzy
 msgid "Today Activities"
 msgstr "Bugungi faoliyatlar"
@@ -24407,13 +24411,6 @@ msgid "[Partner id]"
 msgstr "[Hamkor identifikatori]"
 
 #. module: account
-#. odoo-python
-#: code:addons/account/models/account_move.py:0
-#, fuzzy
-msgid "account.move.line"
-msgstr "account.move.line"
-
-#. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_move_form
 #, fuzzy
 msgid "activate the currency of the bill"
@@ -24442,12 +24439,6 @@ msgstr "barchasi"
 #, fuzzy
 msgid "amounts for"
 msgstr "uchun summalar"
-
-#. module: account
-#: model_terms:ir.ui.view,arch_db:account.validate_account_move_view
-#, fuzzy
-msgid "and will not be posted automatically."
-msgstr "va avtomatik tarzda o‘tkazilmaydi."
 
 #. module: account
 #. odoo-javascript
@@ -24677,20 +24668,6 @@ msgid "here"
 msgstr "bu yerda"
 
 #. module: account
-#. odoo-python
-#: code:addons/account/models/account_journal.py:0
-#: code:addons/account/models/account_journal_dashboard.py:0
-#: code:addons/account/models/account_move.py:0
-#: code:addons/account/models/account_move_line.py:0
-#: code:addons/account/models/company.py:0
-#: code:addons/account/wizard/account_automatic_entry_wizard.py:0
-#: code:addons/account/wizard/account_secure_entries_wizard.py:0
-#: code:addons/account/wizard/accrued_orders.py:0
-#, fuzzy
-msgid "id"
-msgstr "id"
-
-#. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_move_form
 #, fuzzy
 msgid "in"
@@ -24705,13 +24682,6 @@ msgid ""
 msgstr ""
 "to‘liq hajmda va mijoz joylashgan mamlakat qonunchiligiga tegishli har "
 "qanday xarajatlarni o‘z ichiga olmaydi."
-
-#. module: account
-#. odoo-python
-#: code:addons/account/controllers/portal.py:0
-#, fuzzy
-msgid "in_invoice"
-msgstr "kiruvchi hisob-fakturada"
 
 #. module: account
 #. odoo-javascript
@@ -24770,20 +24740,6 @@ msgid "listed below for this vendor."
 msgstr "ushbu ta'minotchi uchun quyida keltirilgan."
 
 #. module: account
-#. odoo-python
-#: code:addons/account/models/account_lock_exception.py:0
-#, fuzzy
-msgid "move_id"
-msgstr "harakat_id"
-
-#. module: account
-#. odoo-python
-#: code:addons/account/controllers/portal.py:0
-#, fuzzy
-msgid "move_type"
-msgstr "harakat_turi"
-
-#. module: account
 #: model_terms:ir.ui.view,arch_db:account.account_default_terms_and_conditions
 #, fuzzy
 msgid ""
@@ -24819,13 +24775,6 @@ msgstr "yoki"
 #, fuzzy
 msgid "out of"
 msgstr "dan"
-
-#. module: account
-#. odoo-python
-#: code:addons/account/controllers/portal.py:0
-#, fuzzy
-msgid "out_invoice"
-msgstr "chiquvchi hisob-faktura"
 
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.view_move_form
@@ -24996,14 +24945,6 @@ msgstr ""
 #. module: account
 #: model_terms:ir.ui.view,arch_db:account.validate_account_move_view
 #, fuzzy
-msgid "will be posted. Some of them may be future-dated or require hashing,"
-msgstr ""
-"joylashtiriladi. Ularning ba'zilari kelajak sanali bo‘lishi yoki xeshlashni "
-"talab qilishi mumkin,"
-
-#. module: account
-#: model_terms:ir.ui.view,arch_db:account.validate_account_move_view
-#, fuzzy
 msgid "will be secured with hash."
 msgstr "xesh bilan himoyalanadi."
 
@@ -25084,6 +25025,64 @@ msgid ""
 msgstr ""
 "{{ object.company_id.name }} o‘z-o‘zini hisoblash hisob-fakturasi (Havola "
 "{{ object.name or 'mavjud emas' }})"
+
+#, fuzzy
+#~ msgid "The selected"
+#~ msgstr "Tanlangan"
+
+#, fuzzy
+#~ msgid "account.move.line"
+#~ msgstr "account.move.line"
+
+#, fuzzy
+#~ msgid "and will not be posted automatically."
+#~ msgstr "va avtomatik tarzda o‘tkazilmaydi."
+
+#, fuzzy
+#~ msgid "id"
+#~ msgstr "id"
+
+#, fuzzy
+#~ msgid "in_invoice"
+#~ msgstr "kiruvchi hisob-fakturada"
+
+#, fuzzy
+#~ msgid "move_id"
+#~ msgstr "harakat_id"
+
+#, fuzzy
+#~ msgid "move_type"
+#~ msgstr "harakat_turi"
+
+#, fuzzy
+#~ msgid "out_invoice"
+#~ msgstr "chiquvchi hisob-faktura"
+
+#, fuzzy
+#~ msgid "will be posted. Some of them may be future-dated or require hashing,"
+#~ msgstr ""
+#~ "joylashtiriladi. Ularning ba'zilari kelajak sanali bo‘lishi yoki "
+#~ "xeshlashni talab qilishi mumkin,"
+
+#, fuzzy
+#~ msgid ""
+#~ "%(auto_post_name)s auto-posting enabled. Next accounting date: %"
+#~ "(move_date)s."
+#~ msgstr ""
+#~ "%(auto_post_name)s uchun avtomatik joylashtirish yoqilgan. Keyingi hisob-"
+#~ "kitob sanasi: %(move_date)s."
+
+#, fuzzy
+#~ msgid "The recurrence will end on %s (included)."
+#~ msgstr "Takrorlanish %s da tugaydi (shu kun ham kiradi)."
+
+#, fuzzy
+#~ msgid ""
+#~ "This move is configured to be posted automatically at the accounting "
+#~ "date: %s."
+#~ msgstr ""
+#~ "Bu harakat buxgalteriya sanasida avtomatik joylashtirilishi uchun "
+#~ "sozlangan: %s."
 
 #, fuzzy
 #~ msgid "<span class=\"o_stat_text\">Journal Entries</span>"

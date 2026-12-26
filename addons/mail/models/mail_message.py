@@ -242,6 +242,7 @@ class MailMessage(models.Model):
             )
 
     @api.depends('model', 'res_id')
+    @api.depends_context("lang", "uid")
     def _compute_record_name(self):
         free = self.filtered(lambda m: not m.model or not m.res_id or m.model not in self.env)
         free.record_name = False
@@ -265,6 +266,7 @@ class MailMessage(models.Model):
             else:
                 message.is_current_user_or_guest_author = False
 
+    @api.depends_context("uid")
     def _compute_needaction(self):
         """ Need action on a mail.message = notified on my channel """
         my_messages = self.env['mail.notification'].sudo().search([
@@ -632,7 +634,7 @@ class MailMessage(models.Model):
                 followers = self.env['mail.followers'].sudo().search_fetch(domain, ['res_id'])
                 for follower in followers:
                     for mid in docid_msgids[follower.res_id]:
-                        messages_to_check.pop(mid)
+                        messages_to_check.pop(mid, None)
 
             if not messages_to_check:
                 return forbidden
@@ -810,10 +812,10 @@ class MailMessage(models.Model):
         if not (self.env.su or self.env.user.has_group('base.group_user')):
             vals.pop('author_id', None)
             vals.pop('email_from', None)
-        record_changed = 'model' in vals or 'res_id' in vals
+        record_changed = {'message_type', 'model', 'res_id'} & vals.keys()
         if record_changed and not self.env.is_system():
-            raise AccessError(_("Only administrators can modify 'model' and 'res_id' fields."))
-        if record_changed or 'message_type' in vals:
+            raise AccessError(_("Only administrators can modify 'model', 'res_id' and 'message_type' fields."))
+        if record_changed:
             self._invalidate_documents()
         res = super().write(vals)
         if vals.get('attachment_ids'):

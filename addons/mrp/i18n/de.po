@@ -17,8 +17,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-10 18:37+0000\n"
-"PO-Revision-Date: 2026-10-09 14:12+0000\n"
+"POT-Creation-Date: 2026-12-18 17:51+0000\n"
+"PO-Revision-Date: 2026-11-27 07:33+0000\n"
 "Last-Translator: \"Larissa Manderfeld (lman)\" <lman@odoo.com>\n"
 "Language-Team: German <https://translate.odoo.com/projects/odoo-19/mrp/de/>\n"
 "Language: de\n"
@@ -26,7 +26,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.8.1\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: mrp
 #: model:ir.model.fields,help:mrp.field_mrp_production__state
@@ -327,11 +327,11 @@ msgstr ""
 "<span class=\"o_annotation o_annotation_1 o_annotation_end position-"
 "absolute\">Stechuhr</span>\n"
 "                                        <span class=\"o_annotation "
-"o_annotation_2 o_annotation_end position-absolute\">Qualitätskontrolle</span>"
-"\n"
+"o_annotation_2 o_annotation_end position-absolute\">Qualitätskontrolle</"
+"span>\n"
 "                                        <span class=\"o_annotation "
-"o_annotation_3 o_annotation_start position-absolute\">Feedbackschleife</span>"
-"\n"
+"o_annotation_3 o_annotation_start position-absolute\">Feedbackschleife</"
+"span>\n"
 "                                        <span class=\"o_annotation "
 "o_annotation_4 o_annotation_start position-absolute\">Materialien "
 "registrieren</span>\n"
@@ -372,7 +372,7 @@ msgstr "<span class=\"o_stat_text\">Vorgang hinzufügen</span>"
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.mrp_production_form_view
 msgid "<span class=\"o_stat_text\">Backorders</span>"
-msgstr "<span class=\"o_stat_text\">Lieferrückstände</span>"
+msgstr "<span class=\"o_stat_text\">Fertigungsrückstände</span>"
 
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.mrp_bom_form_view
@@ -1175,13 +1175,13 @@ msgstr "Rückstandsbestätigungszeilen"
 #. odoo-python
 #: code:addons/mrp/models/mrp_production.py:0
 msgid "Backorder MO"
-msgstr "Lieferrückstand bei Fertigungsauftrag"
+msgstr "Fertigungsauftrag für Rückstand"
 
 #. module: mrp
 #. odoo-python
 #: code:addons/mrp/models/mrp_production.py:0
 msgid "Backorder MO's"
-msgstr "Lieferrückstand bei Fertigungsaufträgen"
+msgstr "Fertigungsaufträge für Rückstand"
 
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production__backorder_sequence
@@ -1193,7 +1193,7 @@ msgstr "Rückstandsreihenfolge"
 msgid "Backorder sequence, if equals to 0 means there is not related backorder"
 msgstr ""
 "Rückstandsreihenfolge, wenn gleich 0 bedeutet dies, dass es keinen "
-"Lieferrückstand gibt"
+"Fertigungsrückstand gibt"
 
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_workorder__barcode
@@ -1883,7 +1883,7 @@ msgstr "Anzahl generierter Fertigungsaufträge"
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production__mrp_production_backorder_count
 msgid "Count of linked backorder"
-msgstr "Anzahl verbundener Lieferrückstände"
+msgstr "Anzahl verbundener Fertigungsrückstände"
 
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production__serial_numbers_count
@@ -1899,7 +1899,7 @@ msgstr "Neue Los-/Seriennummern für Komponenten erstellen"
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.view_mrp_production_backorder_form
 msgid "Create a Backorder"
-msgstr "Einen Lieferrückstand erstellen"
+msgstr "Fertigungsrückstand erstellen"
 
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.view_mrp_production_backorder_form
@@ -1907,10 +1907,10 @@ msgid ""
 "Create a backorder if you expect to process the remaining products later. Do "
 "not create a backorder if you will not process the remaining products."
 msgstr ""
-"Legen Sie einen Lieferrückstand an, wenn Sie davon ausgehen, dass Sie die "
-"verbleibenden Produkte später verarbeiten werden. Legen Sie keinen "
-"Lieferrückstand an, wenn Sie die verbleibenden Produkte nicht verarbeiten "
-"werden."
+"Legen Sie einen Fertigungsrückstand an, wenn Sie davon ausgehen, dass Sie "
+"die verbleibenden Produkte später verarbeiten werden. Legen Sie keinen "
+"Fertigungsrückstand an, wenn Sie die verbleibenden Produkte nicht "
+"verarbeiten werden."
 
 #. module: mrp
 #: model_terms:ir.actions.act_window,help:mrp.mrp_workcenter_action
@@ -1937,7 +1937,7 @@ msgstr ""
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.view_mrp_production_backorder_form
 msgid "Create backorder"
-msgstr "Lieferrückstand erstellen"
+msgstr "Fertigungsrückstand erstellen"
 
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.res_config_settings_view_form
@@ -3425,7 +3425,7 @@ msgstr "Los-/Seriennummern"
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production_backorder_line__mrp_production_backorder_id
 msgid "MO Backorder"
-msgstr "Lieferrückstand bei Fertigungsauftrag"
+msgstr "Fertigungsauftrag für Rückstand"
 
 #. module: mrp
 #: model:mail.message.subtype,description:mrp.mrp_mo_in_cancelled
@@ -3925,7 +3925,7 @@ msgstr "Nächster Aktivitätstyp"
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.view_mrp_production_backorder_form
 msgid "No Backorder"
-msgstr "Kein Lieferrückstand"
+msgstr "Kein Fertigungsrückstand"
 
 #. module: mrp
 #. odoo-python
@@ -4030,7 +4030,8 @@ msgstr "Nicht bereit"
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.mrp_production_form_view
 msgid "Note that another version of this BOM is available."
-msgstr "Beachten Sie, dass eine andere Version dieser Stückliste verfügbar ist."
+msgstr ""
+"Beachten Sie, dass eine andere Version dieser Stückliste verfügbar ist."
 
 #. module: mrp
 #. odoo-python
@@ -4480,7 +4481,8 @@ msgstr "Auf Grundlage der Komponentenverfügbarkeit planen"
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.res_config_settings_view_form
 msgid "Plan manufacturing or purchase orders based on forecasts"
-msgstr "Planen Sie Fertigungsaufträge oder Bestellungen basierend auf Prognosen"
+msgstr ""
+"Planen Sie Fertigungsaufträge oder Bestellungen basierend auf Prognosen"
 
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.stock_production_type_kanban
@@ -5500,7 +5502,7 @@ msgstr ""
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production_backorder__show_backorder_lines
 msgid "Show backorder lines"
-msgstr "Lieferrückstandposten anzeigen"
+msgstr "Fertigungsrückstandposten anzeigen"
 
 #. module: mrp
 #: model:ir.model.fields,help:mrp.field_mrp_workorder__leave_id
@@ -6191,7 +6193,7 @@ msgstr "Bis"
 #. module: mrp
 #: model:ir.model.fields,field_description:mrp.field_mrp_production_backorder_line__to_backorder
 msgid "To Backorder"
-msgstr "Zum Lieferrückstand"
+msgstr "Zum Fertigungsrückstand"
 
 #. module: mrp
 #: model:ir.model.fields.selection,name:mrp.selection__mrp_production__state__to_close
@@ -7247,10 +7249,10 @@ msgstr ""
 "                        <b invisible=\"consumption != 'strict'\">\n"
 "                            Bitte überprüfen Sie Ihren Komponentenverbrauch "
 "oder bitten Sie einen Manager um Bestätigung für\n"
-"                            <span invisible=\"mrp_production_count != 1\">"
-"diesen Fertigungsauftrag</span>\n"
-"                            <span invisible=\"mrp_production_count == 1\">"
-"diese Fertigungsaufträge</span>.\n"
+"                            <span invisible=\"mrp_production_count != "
+"1\">diesen Fertigungsauftrag</span>\n"
+"                            <span invisible=\"mrp_production_count == "
+"1\">diese Fertigungsaufträge</span>.\n"
 "                        </b>"
 
 #. module: mrp
@@ -7334,12 +7336,6 @@ msgid "ZPL"
 msgstr "ZPL"
 
 #. module: mrp
-#. odoo-python
-#: code:addons/mrp/models/mrp_routing.py:0
-msgid "bom_id"
-msgstr "bom_id"
-
-#. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.exception_on_mo
 msgid "cancelled"
 msgstr "abgebrochen"
@@ -7364,13 +7360,6 @@ msgstr "erwartete Dauer"
 #: model_terms:ir.ui.view,arch_db:mrp.stock_warn_insufficient_qty_unbuild_form_view
 msgid "from location"
 msgstr "aus Lagerort"
-
-#. module: mrp
-#. odoo-python
-#: code:addons/mrp/models/mrp_production.py:0
-#: code:addons/mrp/models/stock_picking.py:0
-msgid "id"
-msgstr "ID"
 
 #. module: mrp
 #: model_terms:ir.ui.view,arch_db:mrp.mrp_bom_form_view
@@ -7435,6 +7424,12 @@ msgstr "tatsächliche Dauer"
 #: code:addons/mrp/models/mrp_production.py:0
 msgid "split"
 msgstr "aufgeteilt"
+
+#~ msgid "bom_id"
+#~ msgstr "bom_id"
+
+#~ msgid "id"
+#~ msgstr "ID"
 
 #~ msgid "100"
 #~ msgstr "100"

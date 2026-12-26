@@ -797,7 +797,7 @@ class AccountMove(models.Model):
     # used in <account.journal>._query_has_sequence_holes
     _made_gaps = models.Index('(journal_id, state, payment_state, move_type, date) WHERE (made_sequence_gap IS TRUE)')
     _duplicate_bills_idx = models.Index("(ref) WHERE (move_type IN ('in_invoice', 'in_refund'))")
-    _account_move_sanitize_payment_ref_idx = models.Index("(regexp_replace(COALESCE(payment_reference, ref, ''), '[^a-zA-Z0-9]', '', 'g'))")
+    _account_move_sanitize_payment_ref_idx = models.Index("USING hash (regexp_replace(COALESCE(payment_reference, ref, ''), '[^a-zA-Z0-9]', '', 'g'))")
 
     def _auto_init(self):
         super()._auto_init()
@@ -1772,8 +1772,7 @@ class AccountMove(models.Model):
         non_deductible_lines = []
         for line in non_deductible_product_lines:
             percentage = 1 - line.deductible_amount / 100
-            non_deductible_subtotal = line.currency_id.round(line.price_subtotal * percentage)
-            non_deductible_base_currency = line.company_currency_id.round(sign * non_deductible_subtotal / rate) if rate else 0.0
+            non_deductible_base_currency = line.currency_id.round(sign * line.price_subtotal * percentage)
             non_deductible_lines_base_total_currency += non_deductible_base_currency
 
             non_deductible_lines += [
@@ -1786,6 +1785,7 @@ class AccountMove(models.Model):
                     special_type='non_deductible',
                     tax_ids=line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed'),
                     currency_id=self.currency_id,
+                    rate=rate,
                 )
             ]
         non_deductible_lines += [
@@ -1797,6 +1797,7 @@ class AccountMove(models.Model):
                 special_mode='total_excluded',
                 special_type=False,
                 currency_id=self.currency_id,
+                rate=rate,
             )
         ]
         return non_deductible_lines
@@ -2451,7 +2452,8 @@ class AccountMove(models.Model):
             invoice_ids=tuple(self.ids),
         ))) if self.ids else {}
         for move in self:
-            move.reconciled_payment_ids = self.env['account.payment'].browse(invoice_payment_links.get(move.id))._filtered_access('read') | move.matched_payment_ids
+            payments = self.env['account.payment'].browse(invoice_payment_links.get(move.id)) | move.sudo().matched_payment_ids
+            move.sudo().reconciled_payment_ids = payments._filtered_access('read')
 
     def _search_next_payment_date(self, operator, value):
         if operator not in ('in', '<', '<='):
@@ -2499,17 +2501,27 @@ class AccountMove(models.Model):
             if self.auto_post == 'at_date':
                 alerts['account_auto_post_at_date'] = {
                     'level': 'info',
-                    'message': _("This move is configured to be posted automatically at the accounting date: %s.", self.date),
+                    'message': self.env._(
+                        "This move is configured to be posted automatically at the accounting date: %(date)s.",
+                        date=format_date(self.env, self.date),
+                    ),
                 }
             if self.auto_post in ('yearly', 'quarterly', 'monthly'):
-                message = _(
-                    "%(auto_post_name)s auto-posting enabled. Next accounting date: %(move_date)s.",
-                    auto_post_name=self.auto_post,
-                    move_date=self.date,
+                auto_post_choices = dict(self._fields['auto_post']._description_selection(self.env))
+                translated_frequency = auto_post_choices.get(self.auto_post, self.auto_post)
+
+                message = self.env._(
+                    "Auto-posting enabled: %(auto_post_name)s. Next accounting date: %(move_date)s.",
+                    auto_post_name=translated_frequency,
+                    move_date=format_date(self.env, self.date),
                 )
+
                 if self.auto_post_until:
                     message += " "
-                    message += _("The recurrence will end on %s (included).", self.auto_post_until)
+                    message += self.env._(
+                        "The recurrence will end on %(date)s (included).",
+                        date=format_date(self.env, self.auto_post_until),
+                    )
                 alerts['account_auto_post_on_period'] = {
                     'level': 'info',
                     'message': message,
@@ -3328,12 +3340,14 @@ class AccountMove(models.Model):
             return record._fields[field].convert_to_write(record[field], record)
 
         def get_tax_line_tracked_fields(line):
+            if line.move_id.is_invoice(include_receipts=True):
+                return ('amount_currency', 'analytic_distribution')
             return ('amount_currency', 'balance', 'analytic_distribution')
 
         def get_base_line_tracked_fields(line):
             grouping_key = AccountTax._prepare_base_line_grouping_key(fake_base_line)
             if line.move_id.is_invoice(include_receipts=True):
-                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_amount']
+                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_amount', 'extra_tax_data']
             else:
                 extra_fields = ['amount_currency']
             return list(grouping_key.keys()) + extra_fields
@@ -3364,7 +3378,6 @@ class AccountMove(models.Model):
                 for field in ('currency_id', 'partner_id', 'move_type', 'invoice_currency_rate', 'invoice_date')
             }
             for move in container['records']
-            if move.state == 'draft'
         }
         base_lines_values_before = {
             move: {
@@ -3577,9 +3590,8 @@ class AccountMove(models.Model):
                     continue
 
                 percentage = (1 - line.deductible_amount / 100)
-                non_deductible_subtotal = line.currency_id.round(line.price_subtotal * percentage)
-                non_deductible_base = line.currency_id.round(sign * non_deductible_subtotal)
-                non_deductible_base_currency = line.company_currency_id.round(sign * non_deductible_subtotal / rate) if rate else 0.0
+                non_deductible_base_currency = line.currency_id.round(sign * line.price_subtotal * percentage)
+                non_deductible_base = line.company_currency_id.round(non_deductible_base_currency / rate) if rate else 0.0
                 non_deductible_base_total += non_deductible_base
                 non_deductible_base_currency_total += non_deductible_base_currency
 
@@ -3904,7 +3916,7 @@ class AccountMove(models.Model):
         return vals
 
     def _stolen_move(self, vals):
-        for command in vals.get('line_ids', ()):
+        for command in (*vals.get('line_ids', ()), *vals.get('invoice_line_ids', ())):
             if command[0] == Command.LINK:
                 yield self.env['account.move.line'].browse(command[1]).move_id.id
             if command[0] == Command.SET:
@@ -4689,7 +4701,7 @@ class AccountMove(models.Model):
 
         sequence_number_reset = last_move_in_chain._deduce_sequence_number_reset(last_move_in_chain.name)
         date_start, date_end, _, _ = last_move_in_chain._get_sequence_date_range(sequence_number_reset)
-        last_move_hashed = self.env['account.move'].search_fetch([
+        last_move_hashed = self.env['account.move'].sudo().search_fetch([
             *common_domain,
             ('inalterable_hash', '!=', False),
             ('date', '>=', date_start),
@@ -5691,7 +5703,8 @@ class AccountMove(models.Model):
             move.line_ids._check_constrains_account_id_journal_id()
             if move.state in ['posted', 'cancel']:
                 validation_msgs.add(_('The entry %(name)s (id %(id)s) must be in draft.', name=move.name, id=move.id))
-            if not move.line_ids.filtered(lambda line: line.display_type not in ('line_section', 'line_subsection', 'line_note')):
+            lines = move.invoice_line_ids if move.is_invoice(include_receipts=True) else move.line_ids
+            if not lines.filtered(lambda line: line.display_type not in ('line_section', 'line_subsection', 'line_note')):
                 validation_msgs.add(_("Even magicians can't post nothing!"))
             if not soft and move.auto_post != 'no' and move.date > fields.Date.context_today(self):
                 date_msg = move.date.strftime(get_lang(self.env).date_format)
@@ -7277,6 +7290,8 @@ class AccountMove(models.Model):
                     }
                     super(AccountMove, invoice.with_context(no_document=True))._message_post_after_hook(sub_new_message, sub_message_values)
                 invoice._fix_attachments_on_record_from_files_data(file_data_group, extra_files_data)
+                # The extra attachments are detached from the invoice, so they can't be its main attachment.
+                invoice.message_main_attachment_id -= self._from_files_data(extra_files_data)
 
             for invoice, file_data_group in zip(invoices, file_data_groups):
                 if file_data_group:
@@ -7294,7 +7309,10 @@ class AccountMove(models.Model):
 
             new_message.attachment_ids = [Command.set(attachment_records.ids)]
             message_values['attachment_ids'] = [Command.link(attachment.id) for attachment in attachment_records]
-            return super()._message_post_after_hook(new_message, message_values)
+            result = super()._message_post_after_hook(new_message, message_values)
+            # The extra attachments are detached from the invoice, so they can't be its main attachment.
+            self.message_main_attachment_id -= self._from_files_data(extra_files_data)
+            return result
 
     def _creation_subtype(self):
         # EXTENDS mail mail.thread

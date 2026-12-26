@@ -34,6 +34,10 @@ import { callbacksForCursorUpdate } from "@html_editor/utils/selection";
 
 const COLOR_COMBINATION_CLASSES = [1, 2, 3, 4, 5].map((i) => `o_cc${i}`);
 const COLOR_COMBINATION_SELECTOR = COLOR_COMBINATION_CLASSES.map((c) => `.${c}`).join(", ");
+// Default value of every background longhand, as the browser writes it.
+const DEFAULT_BACKGROUND_STYLE = Object.assign(document.createElement("span").style, {
+    background: "none",
+});
 
 /**
  * @typedef { Object } ColorShared
@@ -427,7 +431,7 @@ export class ColorPlugin extends Plugin {
                         (isVisibleTextNode(node) || isZWS(node))) ||
                     (node.nodeName === "BR" && isEmptyBlock(node.parentNode)) ||
                     (node.nodeType === Node.ELEMENT_NODE &&
-                        ["inline", "inline-block"].includes(getComputedStyle(node).display) &&
+                        !isBlock(node) &&
                         !isWhitespace(node.textContent) &&
                         !node.classList.contains("btn") &&
                         !node.querySelector("font") &&
@@ -452,12 +456,14 @@ export class ColorPlugin extends Plugin {
                     } else {
                         // No <font> found: insert a new one.
                         font = this.document.createElement("font");
+                        cursors.update(callbacksForCursorUpdate.after(node, font));
                         node.after(font);
                         if (isTextGradient && mode === "color") {
                             font.style.webkitTextFillColor = color;
                         }
                     }
                     if (node.nodeName === "BR" || node.textContent) {
+                        cursors.update(callbacksForCursorUpdate.append(font, node));
                         font.appendChild(node);
                     } else {
                         fillEmpty(font);
@@ -534,12 +540,13 @@ export class ColorPlugin extends Plugin {
             removeStyle(element, styleMode);
             if (!color && !element.style.backgroundImage) {
                 // A `background` shorthand sets every background longhand, so
-                // once the color and the image are cleared the rest lingers as
-                // `initial` values.
+                // once the color and the image are cleared the rest lingers
+                // with the browser's default values.
                 const leftovers = [...element.style].filter(
                     (prop) =>
                         prop.startsWith("background-") &&
-                        element.style.getPropertyValue(prop) === "initial"
+                        element.style.getPropertyValue(prop) ===
+                            DEFAULT_BACKGROUND_STYLE.getPropertyValue(prop)
                 );
                 removeStyle(element, ...leftovers);
             }

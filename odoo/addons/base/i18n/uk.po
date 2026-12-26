@@ -14,13 +14,14 @@
 # Denys Nykula <nykula@ukr.net>, 2026.
 # Gvar <gvar@odoo.com>, 2026.
 # MAHAMADASIF ANSARI <maan@odoo.com>, 2026.
+# Oleksii Lytvynov <oleksii.lytvynov@self-erp.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-02-24 14:12+0000\n"
-"PO-Revision-Date: 2026-10-13 08:29+0000\n"
-"Last-Translator: MAHAMADASIF ANSARI <maan@odoo.com>\n"
+"PO-Revision-Date: 2026-12-17 11:37+0000\n"
+"Last-Translator: Alina Lisnenko <alina.lisnenko@erp.co.ua>\n"
 "Language-Team: Ukrainian <https://translate.odoo.com/projects/odoo-19/base/"
 "uk/>\n"
 "Language: uk\n"
@@ -31,7 +32,7 @@ msgstr ""
 "? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > "
 "14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % "
 "100 >=11 && n % 100 <=14 )) ? 2: 3);\n"
-"X-Generator: Weblate 2026.8.1\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_l10n_at_reports
@@ -4711,6 +4712,11 @@ msgid ""
 "======================================\n"
 "Allows tax calculation and EDI for eCommerce users.\n"
 msgstr ""
+"\n"
+"Бразильський бухгалтерський облік EDI для електронної комерції\n"
+"======================================\n"
+"Дозволяє розраховувати податки та EDI для користувачів електронної "
+"комерції.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_l10n_br_edi_stock
@@ -4720,6 +4726,10 @@ msgid ""
 "==================================\n"
 "Adds delivery-related information to the NF-e.\n"
 msgstr ""
+"\n"
+"Бразильський облік EDI для запасів\n"
+"===================================\n"
+"Додає інформацію, пов'язану з доставкою, до NF-e.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_hr_livechat
@@ -4777,6 +4787,8 @@ msgid ""
 "\n"
 "Bridge module between CRM and Sale subscription.\n"
 msgstr ""
+"\n"
+"Мостовий модуль між CRM та підпискою на продаж.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_mrp_subcontracting_quality
@@ -4806,6 +4818,12 @@ msgid ""
 "An option on the suggested answers can be activated to make them lead-"
 "generating.\n"
 msgstr ""
+"\n"
+"Мостовий модуль між Опитуванням та CRM.\n"
+"Дозволяє створювати ліда з опитування, коли учасник обирає відповіді, що "
+"генерують ліди.\n"
+"Опцію в запропонованих відповідях можна активувати, щоб зробити їх такими, "
+"що генерують ліди.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_l10n_be_reports_sms
@@ -4842,6 +4860,9 @@ msgid ""
 "It allows importing of received Peppol documents\n"
 "within the Documents app.\n"
 msgstr ""
+"\n"
+"Мостовий модуль між додатками Документи та Peppol.\n"
+"Він дозволяє імпортувати отримані документи Peppol у додатку Документи.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_documents_account
@@ -4865,6 +4886,9 @@ msgid ""
 "Bridge module for Event/Sale/IoT. Only used to prevent auto-printing if a "
 "registration is not yet sold.\n"
 msgstr ""
+"\n"
+"Мостовий модуль для Подій/Продажів/IoT. Використовується лише для "
+"запобігання автоматичному друку, якщо реєстрація ще не продана.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_pos_event_iot
@@ -4873,6 +4897,9 @@ msgid ""
 "Bridge module for PoS/Event/IoT. Used to print with IoT upon selling an "
 "event ticket.\n"
 msgstr ""
+"\n"
+"Мостовий модуль для Точки продажу/Подій/IoT. Використовується для друку за "
+"допомогою IoT під час продажу квитка на подію.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_mail_enterprise
@@ -4916,6 +4943,8 @@ msgid ""
 "\n"
 "Bridge module for stock_fleet and enterprise"
 msgstr ""
+"\n"
+"Мостовий модуль для stock_fleet та enterprise"
 
 #. module: base
 #: model:ir.module.module,description:base.module_l10n_be_reports_hr_payroll
@@ -4924,6 +4953,9 @@ msgid ""
 "Bridge module integrating the Belgian accounting reports\n"
 "with the Belgian HR Payroll module\n"
 msgstr ""
+"\n"
+"Мостовий модуль, що інтегрує бельгійські бухгалтерські звіти\n"
+"з бельгійським модулем HR Зарплата\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_project_timesheet_holidays
@@ -4987,6 +5019,8 @@ msgid ""
 "\n"
 "Chart Of Account and Taxes for Cambodia.\n"
 msgstr ""
+"\n"
+"План рахунків та податки для Камбоджі.\n"
 
 #. module: base
 #: model:ir.module.module,description:base.module_l10n_bg
@@ -14875,7 +14909,7 @@ msgstr ""
 #. module: base
 #: model_terms:ir.ui.view,arch_db:base.view_partner_form
 msgid "(Same"
-msgstr ""
+msgstr "(Збіг:"
 
 #. module: base
 #: model_terms:ir.ui.view,arch_db:base.view_partner_form
@@ -39344,7 +39378,7 @@ msgstr "Назва таблиці PostgreSQL, що реалізує віднош
 #. module: base
 #: model_terms:ir.ui.view,arch_db:base.view_partner_form
 msgid "Potential duplicates:"
-msgstr ""
+msgstr "Потенційні дублікати:"
 
 #. module: base
 #: model:res.currency,currency_unit_label:base.EGP

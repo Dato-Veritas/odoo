@@ -10,7 +10,7 @@ from freezegun import freeze_time
 
 from odoo import Command, fields
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
@@ -286,6 +286,47 @@ class TestVNEDI(AccountTestInvoicingCommon):
         }
         actual = json_data['itemInfo'][0]
         self.assertDictEqual(actual, actual | expected)
+
+    @freeze_time('2024-01-01')
+    def test_adjustment_invoice_invoicing_user(self):
+        """ Adjusting an invoice with a tax code looks it up on SInvoice, which a user who
+        can't read the SInvoice credentials should be able to do as well. """
+        invoicing_user = new_test_user(
+            self.env,
+            login='vn_invoicing_user',
+            groups='account.group_account_invoice',
+            company_id=self.env.company.id,
+        )
+        invoice = self.init_invoice(
+            move_type='out_invoice',
+            products=self.product_a,
+            taxes=self.tax_sale_a,
+            post=True,
+        )
+        invoice.write({  # Would be set by sending it to the edi
+            'l10n_vn_edi_invoice_symbol': self.env['l10n_vn_edi_viettel.sinvoice.symbol'].create({
+                'name': 'C24TUT',
+                'invoice_template_id': self.template.id,
+            }).id,
+            'l10n_vn_edi_invoice_number': 'C24TUT01',
+            'l10n_vn_edi_issue_date': fields.Datetime.now(),
+            'l10n_vn_edi_invoice_state': 'sent',
+        })
+        request_response = {
+            'access_token': '123',  # In reality, it wouldn't be set here, but for convenience in the tests we'll "cheat"
+            'expires_in': '600',
+            'result': [{'exchangeStatus': 'INVOICE_HAS_CODE_APPROVED'}],
+        }
+        with patch('odoo.addons.l10n_vn_edi_viettel.models.account_move._l10n_vn_edi_send_request', return_value=(request_response, None)):
+            self.env['account.move.reversal'].with_user(invoicing_user).with_context(active_model="account.move", active_ids=invoice.ids).create({
+                'reason': 'Correcting price',
+                'journal_id': invoice.journal_id.id,
+                'l10n_vn_edi_adjustment_type': '1',
+                'l10n_vn_edi_agreement_document_name': 'N/A',
+                'l10n_vn_edi_agreement_document_date': fields.Datetime.now(),
+            }).reverse_moves()
+        self.assertEqual(invoice.l10n_vn_edi_invoice_state, 'adjusted')
+        self.assertEqual(invoice.company_id.l10n_vn_edi_token, '123')
 
     @freeze_time('2024-01-01')
     def test_replacement_invoice(self):
@@ -714,6 +755,19 @@ class TestVNEDI(AccountTestInvoicingCommon):
         json_values = invoice._l10n_vn_edi_generate_invoice_json()
         itemInfo = json_values['itemInfo'][0]
         self.assertEqual(itemInfo['taxAmount'], 100.03, "Tax amount should be correctly rounded to 2 decimals.")
+
+    @freeze_time('2024-01-01')
+    def test_zero_percent_tax_is_not_sent_as_exemption(self):
+        """ A 0% tax is sent as 0, a VAT exemption tax as -2 (not subject to VAT). """
+        ChartTemplate = self.env['account.chart.template']
+        taxes = ChartTemplate.ref('tax_sale_vat0') + ChartTemplate.ref('tax_sale_vat_exemption')
+        invoice = self.init_invoice('out_invoice', amounts=[100.0, 200.0], post=False)
+        for line, tax in zip(invoice.invoice_line_ids, taxes):
+            line.tax_ids = tax
+        invoice.action_post()
+        json_values = invoice._l10n_vn_edi_generate_invoice_json()
+        self.assertEqual([item['taxPercentage'] for item in json_values['itemInfo']], [0.0, -2])
+        self.assertEqual(sorted(breakdown['taxPercentage'] for breakdown in json_values['taxBreakdowns']), [-2, 0.0])
 
     def test_unzip_single_zip_response(self):
         invoice = self.init_invoice(

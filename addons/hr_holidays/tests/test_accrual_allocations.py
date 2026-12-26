@@ -2006,6 +2006,18 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             allocation._update_accrual()
         self.assertEqual(allocation.number_of_days, 5, "Should accrue 5 days, after level transfer 10 are cut to 5")
 
+        # On 2023-08-09 04:00:00 UTC, LA (UTC-7) is still on 2023-08-08.
+        # Accrual should not process early, and days must not be deducted.
+        accrual_plan.level_ids[1].cap_accrued_time = False
+        self.employee_emp.tz = 'America/Los_Angeles'
+        with freeze_time("2023-08-09 04:00:00"):
+            allocation._update_accrual()
+        self.assertEqual(allocation.number_of_days, 5, "Should not add or deduct days when local date has not reached nextcall.")
+
+        with freeze_time("2023-08-09 16:00:00"):
+            allocation._update_accrual()
+        self.assertEqual(allocation.number_of_days, 7, "Should accrue 2 days once local date reaches nextcall, without double accrual.")
+
     def test_accrual_carryover_at_allocation(self):
         accrual_plan = self.env['hr.leave.accrual.plan'].with_context(tracking_disable=True).create({
             'name': 'Accrual Plan For Test',
@@ -4931,6 +4943,38 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             self.env['hr.leave']._cancel_invalid_leaves()
             self.assertEqual(leave.state, 'cancel')
 
+        # A negative allocation must not make the cron cancel a time off covered by the other allocations
+        with freeze_time("2024-09-02"):
+            self.env['hr.leave.allocation'].create([{
+                'employee_id': self.employee_emp.id,
+                'holiday_status_id': leave_type.id,
+                'allocation_type': 'accrual',
+                'accrual_plan_id': accrual_plan.id,
+                'date_from': '2024-01-01',
+                'date_to': '2024-06-30',
+                'number_of_days': -3,
+            }, {
+                'employee_id': self.employee_emp.id,
+                'holiday_status_id': leave_type.id,
+                'allocation_type': 'accrual',
+                'accrual_plan_id': accrual_plan.id,
+                'date_from': '2024-01-01',
+                'number_of_days': 5,
+            }])
+            leaves = self.env['hr.leave'].create([{
+                'employee_id': self.employee_emp.id,
+                'holiday_status_id': leave_type.id,
+                'request_date_from': '2024-03-11',
+                'request_date_to': '2024-03-11',
+            }, {
+                'employee_id': self.employee_emp.id,
+                'holiday_status_id': leave_type.id,
+                'request_date_from': '2024-09-09',
+                'request_date_to': '2024-09-09',
+            }])
+            self.env['hr.leave']._cancel_invalid_leaves()
+            self.assertEqual(leaves[1].state, 'validate')
+
     def test_timeoff_allocation_with_unused_accrual_lost(self):
         """
         Create an accrual plan:
@@ -5235,3 +5279,59 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             'request_date_to': '2026-08-15',
         })
         self.assertTrue(leave.action_approve())
+
+    def test_accrual_plans_batch_different_timezones(self):
+        """ Assert that when processing accruals in batch, date_to is computed
+            per employee timezone and not leaked across allocations in the batch.
+        """
+        emp_tokyo = self.env['hr.employee'].create({'name': 'Tokyo Emp', 'tz': 'Asia/Tokyo'})
+        emp_la = self.env['hr.employee'].create({'name': 'LA Emp', 'tz': 'America/Los_Angeles'})
+
+        plan = self.env['hr.leave.accrual.plan'].create({
+            'name': 'Monthly End Accrual Plan',
+            'accrued_gain_time': 'end',
+            'level_ids': [
+                Command.create({
+                    'start_count': 0,
+                    'added_value': 2,
+                    'added_value_type': 'day',
+                    'frequency': 'monthly',
+                    'first_day': 1,
+                }),
+            ],
+        })
+
+        with freeze_time('2025-01-01 12:00:00'):
+            alloc_tokyo = self.env['hr.leave.allocation'].create({
+                'name': 'Tokyo Allocation',
+                'employee_id': emp_tokyo.id,
+                'holiday_status_id': self.leave_type_day.id,
+                'allocation_type': 'accrual',
+                'accrual_plan_id': plan.id,
+                'date_from': '2025-01-01',
+                'number_of_days': 0,
+            })
+            alloc_la = self.env['hr.leave.allocation'].create({
+                'name': 'LA Allocation',
+                'employee_id': emp_la.id,
+                'holiday_status_id': self.leave_type_day.id,
+                'allocation_type': 'accrual',
+                'accrual_plan_id': plan.id,
+                'date_from': '2025-01-01',
+                'number_of_days': 0,
+            })
+            (alloc_tokyo | alloc_la).action_approve()
+
+        # At 2025-01-31 18:00:00 UTC:
+        # - Tokyo (UTC+9) is 2025-02-01 03:00 (due for accrual)
+        # - LA (UTC-8) is 2025-01-31 10:00 (not due yet)
+        with freeze_time('2025-01-31 18:00:00'):
+            (alloc_tokyo | alloc_la)._process_accrual_plans()
+            self.assertEqual(alloc_tokyo.number_of_days, 2.0)
+            self.assertEqual(alloc_la.number_of_days, 0.0)
+
+        # Later, when LA local time reaches 2025-02-01 (e.g. at 2025-02-01 10:00:00 UTC = 02:00 LA)
+        with freeze_time('2025-02-01 10:00:00'):
+            (alloc_tokyo | alloc_la)._process_accrual_plans()
+            self.assertEqual(alloc_tokyo.number_of_days, 2.0)
+            self.assertEqual(alloc_la.number_of_days, 2.0)

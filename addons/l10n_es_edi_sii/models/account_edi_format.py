@@ -86,6 +86,7 @@ class AccountEdiFormat(models.Model):
         tax_amount_retention = 0.0
         base_amount_not_subject = 0.0
         base_amount_not_subject_loc = 0.0
+        tax_amount_not_subject_loc = 0.0
         tax_subject_info_list = []
         tax_subject_isp_info_list = []
         for tax_values in tax_details['tax_details'].values():
@@ -124,6 +125,7 @@ class AccountEdiFormat(models.Model):
                     base_amount_not_subject += tax_values['base_amount']
                 elif tax_values['l10n_es_type'] == 'no_sujeto_loc':
                     base_amount_not_subject_loc += tax_values['base_amount']
+                    tax_amount_not_subject_loc += tax_values['tax_amount']
                 elif tax_values['l10n_es_type'] == 'ignore':
                     continue
 
@@ -195,6 +197,7 @@ class AccountEdiFormat(models.Model):
             'tax_amount_deductible': tax_amount_deductible,
             'tax_amount_retention': tax_amount_retention,
             'base_amount_not_subject': base_amount_not_subject,
+            'tax_amount_not_subject_loc': tax_amount_not_subject_loc,
             'S1_list': tax_subject_info_list, #TBAI has separate sections for S1 and S2
             'S2_list': tax_subject_isp_info_list, #TBAI has separate sections for S1 and S2
         }
@@ -310,6 +313,7 @@ class AccountEdiFormat(models.Model):
                         tax_details_info_vals['tax_details']['base_amount']
                         + tax_details_info_vals['tax_details']['tax_amount']
                         - tax_details_info_vals['tax_amount_retention']
+                        - tax_details_info_vals['tax_amount_not_subject_loc']
                     ), 2)
                 else:
                     tax_details_info_service_vals = self._l10n_es_edi_get_invoices_tax_details_info(
@@ -334,9 +338,11 @@ class AccountEdiFormat(models.Model):
                         tax_details_info_service_vals['tax_details']['base_amount']
                         + tax_details_info_service_vals['tax_details']['tax_amount']
                         - tax_details_info_service_vals['tax_amount_retention']
+                        - tax_details_info_service_vals['tax_amount_not_subject_loc']
                         + tax_details_info_consu_vals['tax_details']['base_amount']
                         + tax_details_info_consu_vals['tax_details']['tax_amount']
                         - tax_details_info_consu_vals['tax_amount_retention']
+                        - tax_details_info_consu_vals['tax_amount_not_subject_loc']
                     ), 2)
 
             else:
@@ -378,15 +384,20 @@ class AccountEdiFormat(models.Model):
         return info_list
 
     def _l10n_es_edi_web_service_aeat_vals(self, invoices):
+        # Electronic seal certificates are only accepted by dedicated AEAT endpoints.
+        is_sello = invoices.company_id.sudo().l10n_es_sii_certificate_id._l10n_es_edi_sii_is_sello_certificate()
+        test_host = 'https://prewww10.aeat.es' if is_sello else 'https://prewww1.aeat.es'
         if invoices[0].is_sale_document():
             return {
                 'url': 'https://www2.agenciatributaria.gob.es/static_files/common/internet/dep/aplicaciones/es/aeat/ssii_1_1/fact/ws/SuministroFactEmitidas.wsdl',
-                'test_url': 'https://prewww1.aeat.es/wlpl/SSII-FACT/ws/fe/SiiFactFEV1SOAP',
+                'test_url': f'{test_host}/wlpl/SSII-FACT/ws/fe/SiiFactFEV1SOAP',
+                'is_sello': is_sello,
             }
         else:
             return {
                 'url': 'https://www2.agenciatributaria.gob.es/static_files/common/internet/dep/aplicaciones/es/aeat/ssii_1_1/fact/ws/SuministroFactRecibidas.wsdl',
-                'test_url': 'https://prewww1.aeat.es/wlpl/SSII-FACT/ws/fr/SiiFactFRV1SOAP',
+                'test_url': f'{test_host}/wlpl/SSII-FACT/ws/fr/SiiFactFRV1SOAP',
+                'is_sello': is_sello,
             }
 
     def _l10n_es_edi_web_service_bizkaia_vals(self, invoices):
@@ -471,11 +482,15 @@ class AccountEdiFormat(models.Model):
             service_name = 'SuministroFactRecibidas'
         if company.l10n_es_sii_test_env and not connection_vals.get('test_url'):
             service_name += 'Pruebas'
+        if connection_vals.get('is_sello'):
+            service_name += 'Sello'
 
         # Establish the connection.
         serv = client.bind('siiService', service_name)
         if company.l10n_es_sii_test_env and connection_vals.get('test_url'):
             serv._binding_options['address'] = connection_vals['test_url']
+        elif not company.l10n_es_sii_test_env and connection_vals.get('address'):
+            serv._binding_options['address'] = connection_vals['address']
 
         error_msg = None
         blocking_lvl = None

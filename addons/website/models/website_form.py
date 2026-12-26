@@ -107,6 +107,8 @@ class IrModel(models.Model):
                             # Do not fail on malformed forms.
                             continue
                         definition_record = definition_model.browse(int(property_origins[definition_record]))
+                        if not definition_record.exists():
+                            continue
                         properties_definitions = definition_record[definition_record_field]
                         for property_definition in properties_definitions:
                             if ((
@@ -237,7 +239,7 @@ class IrModelFields(models.Model):
         self.env.cr.execute(
             "UPDATE ir_model_fields"
             " SET website_form_blacklisted=false"
-            " WHERE model=%s AND name in %s", (model, tuple(fields)))
+            " WHERE model=%s AND name in %s AND website_form_blacklisted", (model, tuple(fields)))
         return True
 
     website_form_blacklisted = fields.Boolean(

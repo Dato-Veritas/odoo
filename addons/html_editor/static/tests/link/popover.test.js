@@ -314,6 +314,19 @@ describe("popover should edit,copy,remove the link", () => {
             '<p>this is a <a href="http://test.com/">li[]nk</a></p>'
         );
     });
+    test("link popover should hide the url input of a link with a t-attf-href", async () => {
+        const { el } = await setupEditor(
+            '<p>this is a <a t-attf-href="/web/login?auth_login={{object.email}}">li[]nk</a></p>'
+        );
+        await waitFor(".o-we-linkpopover");
+        expect(".o_we_label_link").toBeVisible();
+        expect(".o_we_href_input_link").not.toBeVisible();
+
+        await contains(".o-we-linkpopover input.o_we_label_link").edit("new");
+        const link = el.querySelector("a");
+        expect(link).toHaveText("new");
+        expect(link).toHaveAttribute("t-attf-href", "/web/login?auth_login={{object.email}}");
+    });
     test("after clicking on remove button, the link element should be unwrapped", async () => {
         const { el } = await setupEditor('<p>this is a <a href="http://test.com/">li[]nk</a></p>');
         await waitFor(".o-we-linkpopover");
@@ -346,6 +359,19 @@ describe("popover should edit,copy,remove the link", () => {
         expect(cleanLinkArtifacts(getContent(el))).toBe(
             '<p>this is a <a class="text-wrap o_link_in_selection" href="http://test.com/">linknew[]</a></p>'
         );
+    });
+    test("applying a link whose text contains template line breaks should not add <br> in the link", async () => {
+        const { el } = await setupEditor(`<p><a href="http://test.com/">
+    Go to My Acc[]ount
+</a></p>`);
+        await waitFor(".o-we-linkpopover");
+        await click(".o_we_edit_link");
+        await waitFor(".o_we_apply_link");
+        await click(".o_we_apply_link");
+        expect(el.querySelector("a br")).toBe(null);
+        expect(cleanLinkArtifacts(getContent(el))).toBe(`<p><a href="http://test.com/">
+    Go to My Account
+[]</a></p>`);
     });
     test("when the label is empty, it should be set as the URL", async () => {
         const { el } = await setupEditor('<p>this is a <a href="http://test.com/">li[]nk</a></p>');
@@ -1444,6 +1470,20 @@ describe("link preview", () => {
 
         expect(".o_we_edit_link").toBeFocused();
     });
+    test("should open same-page links with anchor in current tab", async () => {
+        onRpc("/html_editor/link_preview_internal", () => ({}));
+        onRpc("/", () => ({}));
+        await setupEditor(`<p>This is a <a href="${window.origin}/#section">li[]nk</a></p>`);
+        await waitFor(".o-we-linkpopover");
+        expect(".o-we-linkpopover .o_we_url_link").toHaveAttribute("target", "_self");
+    });
+    test("should open same-page links without anchor in new tab", async () => {
+        onRpc("/html_editor/link_preview_internal", () => ({}));
+        onRpc("/section", () => ({}));
+        await setupEditor(`<p>This is a <a href="${window.origin}/section">li[]nk</a></p>`);
+        await waitFor(".o-we-linkpopover");
+        expect(".o-we-linkpopover .o_we_url_link").toHaveAttribute("target", "_blank");
+    });
 });
 
 describe("link in templates", () => {
@@ -1884,6 +1924,8 @@ describe("link popover with empty URL", () => {
         await expectElementCount(".o-we-linkpopover", 1);
     });
     test("should close the popover and create a link with href '#' when URL is empty and clicking outside", async () => {
+        onRpc("/web/tests", () => "");
+        onRpc("/html_editor/link_preview_internal", () => ({}));
         const { editor, el } = await setupEditor("<p>ab[]</p>");
         await insertText(editor, "/link");
         await animationFrame();
@@ -1911,6 +1953,8 @@ describe("link popover with empty URL", () => {
         expect(getContent(el)).toBe('<p>[]ab\ufeff<a href="#">\ufefflabel\ufeff</a>\ufeff</p>');
     });
     test("should close the popover and fallback href to '#' on empty URL when clicking outside", async () => {
+        onRpc("/web/tests", () => "");
+        onRpc("/html_editor/link_preview_internal", () => ({}));
         const { el } = await setupEditor("<p>[abc]</p>");
         await waitFor(".o-we-toolbar");
         await click(".o-we-toolbar .fa-link");
@@ -2142,5 +2186,31 @@ test("Should change selection when clicking inside a contenteditable under non e
     await waitFor(".o-we-linkpopover");
     expect(getContent(el)).toBe(
         '<p><a contenteditable="false" href="/link"><span contenteditable="true">abc[]</span></a></p>'
+    );
+});
+
+test("when editing the link url of a whole block, the popover should not reposition", async () => {
+    const { el } = await setupEditor("<p>[Hello]</p>");
+    await waitFor(".o-we-toolbar");
+    await click(".o-we-toolbar .fa-link");
+    await animationFrame();
+    await waitFor(".o-we-linkpopover");
+    const popoverEl = queryOne(".o-we-linkpopover").parentElement;
+    const initialPopoverBox = popoverEl.getBoundingClientRect();
+
+    queryOne(".o-we-linkpopover input.o_we_href_input_link").focus();
+    await fill("test.com");
+    await animationFrame();
+    const newPopoverBox = popoverEl.getBoundingClientRect();
+
+    // Once the link is created, the popover is anchored to the block
+    // instead of the selected text: allow the small vertical gap.
+    expect(newPopoverBox.top).toBeCloseTo(initialPopoverBox.top, { margin: 10 });
+    expect(Math.floor(newPopoverBox.left)).toBe(Math.floor(initialPopoverBox.left));
+
+    await waitFor(".o_we_apply_link:not([disabled])");
+    await click(".o_we_apply_link");
+    expect(cleanLinkArtifacts(getContent(el))).toBe(
+        '<p><a href="https://test.com">Hello[]</a></p>'
     );
 });

@@ -4,7 +4,7 @@ from datetime import datetime, date, timedelta
 import time
 from dateutil.relativedelta import relativedelta
 from freezegun import freeze_time
-from pytz import timezone
+from pytz import timezone, UTC
 
 from odoo import fields, Command
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -2413,6 +2413,31 @@ class TestLeaveRequests(TestHrHolidaysCommon):
         hourly_leave.invalidate_recordset()
         self.assertEqual(hourly_leave.state, 'validate')
 
+    def test_flexible_schedule_hourly_leave_days(self):
+        """Check that an hourly time off of a flexible employee counts its days on the average hours per day."""
+        calendar = self.env['resource.calendar'].create({
+            'name': 'Flexible 40h/week',
+            'tz': 'UTC',
+            'hours_per_day': 8.0,
+            'full_time_required_hours': 40.0,
+            'flexible_hours': True,
+        })
+        self.employee_emp.resource_calendar_id = calendar
+        self.holidays_type_1.request_unit = 'hour'
+
+        leave = self.env['hr.leave'].create({
+            'name': 'Hourly Leave',
+            'employee_id': self.employee_emp.id,
+            'holiday_status_id': self.holidays_type_1.id,
+            'request_date_from': '2025-08-29',
+            'request_date_to': '2025-08-29',
+            'request_hour_from': 8,
+            'request_hour_to': 12,
+        })
+
+        self.assertEqual(leave.number_of_hours, 4.0)
+        self.assertEqual(leave.number_of_days, 0.5)
+
     def test_leave_request_both_notified_users(self):
         """ Test the Fallback to Responsible Users are notified when a leave request is made
         with ("both","By Employee's Approver and Time Off Officer") set for leave_validation_type,
@@ -2614,3 +2639,78 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             self.assertEqual(leave.number_of_days, 5)
             self.assertEqual(allocation.virtual_remaining_leaves, 5,
                 'A validated future leave should already reduce the allocation remaining balance')
+
+    def test_update_leave_dates_with_string_values(self):
+        """
+        Updating the leave period with string datetime values should correctly determine the requested dates.
+        """
+        leave = self.env['hr.leave'].create({
+            'name': 'Holiday Request',
+            'employee_id': self.employee_emp_id,
+            'holiday_status_id': self.holidays_type_1.id,
+            'request_date_from': date(2026, 11, 3),
+            'request_date_to': date(2026, 11, 3),
+        })
+
+        leave.write({
+            'date_from': '2026-11-09 23:30:00',
+            'date_to': '2026-11-10 16:00:00',
+        })
+        self.assertEqual(leave.request_date_from, date(2026, 11, 10))
+        self.assertEqual(leave.request_date_to, date(2026, 11, 10))
+
+    def test_unavailability_of_overlapping_absences_on_durations(self):
+        """ Two absences overlapping (here forced, the overlap check is skipped) share one leave
+        interval: on a schedule told in durations, the Gantt unavailability adjusts each of them. """
+        monday = date(2026, 11, 2)
+        tuesday, wednesday, thursday = (monday + timedelta(days=day) for day in range(1, 4))
+
+        # Create an employee with a duration-based working schedule.
+        calendar = self.env['resource.calendar'].create({
+            'duration_based': True,
+            'hours_per_day': 8.0,
+            'tz': 'UTC',
+            'attendance_ids': [(5, 0, 0)] + [
+                (0, 0, {'name': str(day), 'dayofweek': str(day), 'duration_hours': 8, 'day_period': 'full_day'})
+                for day in range(5)
+            ],
+        })
+        employee = self.env['hr.employee'].create({
+            'name': 'Employee',
+            'tz': 'UTC',
+            'resource_calendar_id': calendar.id,
+            'contract_date_start': monday - timedelta(weeks=1),
+        })
+
+        # Create two overlapping leaves: Leave A (Monday to Wednesday)
+        # and Leave B (Tuesday to Thursday).
+        leaves = self.env['hr.leave'].with_context(leave_skip_date_check=True).create([{
+            'name': name,
+            'employee_id': employee.id,
+            'holiday_status_id': leave_type.id,
+            'request_date_from': date_from,
+            'request_date_to': date_to,
+        } for name, leave_type, date_from, date_to in (
+            ('Leave A', self.holidays_type_1, monday, wednesday),
+            ('Leave B', self.holidays_type_half, tuesday, thursday),
+        )])
+
+        # Approve both leaves while skipping the overlap check.
+        leaves.filtered(lambda leave: leave.state != 'validate').with_context(leave_skip_date_check=True).action_approve()
+        self.assertEqual(leaves.mapped('state'), ['validate', 'validate'])
+
+        # Calculate employee unavailability -> Monday(00:00) to next Monday(00:00)
+        # Both leaves overlap, so each leave must still be adjusted using its own dates.
+        start = datetime.combine(monday, datetime.min.time(), UTC)
+        stop = start + timedelta(weeks=1)
+
+        # employee and user both in UTC: no timezone shift in the result
+        unavailabilities = employee.with_context(tz='UTC')._get_employee_unavailable_intervals(start, stop)
+
+        end_of_thursday = datetime.combine(thursday + timedelta(days=1), datetime.min.time(), UTC)
+        # Monday to Thursday: the two leaves
+        # Saturday and Sunday: no work
+        self.assertEqual(unavailabilities[employee.id], [
+            {'start': start, 'stop': end_of_thursday},
+            {'start': end_of_thursday + timedelta(days=1), 'stop': stop},
+        ])

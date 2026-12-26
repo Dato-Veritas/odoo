@@ -382,7 +382,7 @@ class PosSession(models.Model):
     def get_session_orders(self):
         return self.env['pos.order'].search([
             ('session_id', '=', self.id),
-            '|', ('preset_time', '=', False), ('preset_time', '<=', fields.Datetime.now())
+            '|', '|', ('state', '!=', 'draft'), ('preset_time', '=', False), ('preset_time', '<=', fields.Datetime.now())
         ])
 
     def action_pos_session_closing_control(self, balancing_account=False, amount_to_balance=0, bank_payment_method_diffs=None):
@@ -1038,10 +1038,14 @@ class PosSession(models.Model):
                     pos_order = move.picking_id.pos_order_id
                     if pos_order and pos_order.fiscal_position_id:
                         exp_key = pos_order.fiscal_position_id.map_account(exp_key)
-                    signed_product_qty = move.product_uom._compute_quantity(move.quantity, move.product_id.uom_id, round=False)
-                    if move._is_in():
-                        signed_product_qty *= -1
-                    amount = signed_product_qty * move._get_price_unit()
+                    if move.state not in ('draft', 'done', 'cancel') and move.location_dest_id.usage == 'customer':
+                        product_qty = move.product_uom._compute_quantity(move.product_uom_qty, move.product_id.uom_id, round=False)
+                        amount = product_qty * move.product_id.standard_price
+                    else:
+                        signed_product_qty = move.product_uom._compute_quantity(move.quantity, move.product_id.uom_id, round=False)
+                        if move._is_in():
+                            signed_product_qty *= -1
+                        amount = signed_product_qty * move._get_price_unit()
                     stock_expense[exp_key] = self._update_amounts(stock_expense[exp_key], {'amount': amount}, move.picking_id.date_done, force_company_currency=True)
                     if move._is_in():
                         stock_return[stock_key] = self._update_amounts(stock_return[stock_key], {'amount': amount}, move.picking_id.date_done, force_company_currency=True)
@@ -1238,7 +1242,7 @@ class PosSession(models.Model):
             destination_account = accounting_partner.property_account_receivable_id
             vals_list.append(self._get_split_account_payment_vals(payment, amounts, accounting_partner, destination_account))
             entries.append((payment, amounts, destination_account))
-        account_payments = self.env['account.payment'].create(vals_list)
+        account_payments = self.env['account.payment'].with_context(pos_payment=True).create(vals_list)
         for account_payment, (payment, amounts, destination_account) in zip(account_payments, entries):
             self._ensure_payment_outstanding_account(account_payment, amounts['amount'])
         account_payments.action_post()
@@ -1408,8 +1412,13 @@ class PosSession(models.Model):
                 lines = combine_inv_payment_receivable_lines[payment_method] | combine_invoice_receivable_lines.get(payment_method, self.env['account.move.line'])
                 reconciliation_plan.append(lines.filtered(lambda line: not line.reconciled))
 
-            for payment in split_inv_payment_receivable_lines:
-                lines = split_inv_payment_receivable_lines[payment] | split_invoice_receivable_lines.get(payment, self.env['account.move.line'])
+            lines_to_payments = defaultdict(lambda: self.env['pos.payment'])
+            for payment, payment_line in split_inv_payment_receivable_lines.items():
+                lines_to_payments[payment_line] |= payment
+            for payment_line, payments in lines_to_payments.items():
+                lines = payment_line
+                for payment in payments:
+                    lines |= split_invoice_receivable_lines.get(payment, self.env['account.move.line'])
                 reconciliation_plan.append(lines.filtered(lambda line: not line.reconciled))
 
         if reconciliation_plan:
@@ -1890,7 +1899,7 @@ class PosSession(models.Model):
             raise UserError(_("There is no cash payment method for this PoS Session"))
 
         vals_list = [
-            self._prepare_account_bank_statement_line_vals(session, sign, amount, reason, partner_id, extras)
+            self._prepare_account_bank_statement_line_vals(session._get_cash_move_session(), sign, amount, reason, partner_id, extras)
             for session in sessions
         ]
 
@@ -1907,6 +1916,16 @@ class PosSession(models.Model):
         action = (cashier_name + ': ' if cashier_name else '') + str(amount)
         absl.unlink()
         self.log_partner_message(partner_id, action, "CASH_IN_OUT_UNLINK")
+
+    def _get_cash_move_session(self):
+        self.ensure_one()
+        if self.state not in ('closing_control', 'closed'):
+            return self
+        open_session = self.search([
+            ('state', '=', 'opened'),
+            ('config_id', '=', self.config_id.id),
+        ], limit=1)
+        return open_session or self
 
     def _get_attributes_by_ptal_id(self):
         # performance trick: prefetch fields with search_fetch() and fetch()

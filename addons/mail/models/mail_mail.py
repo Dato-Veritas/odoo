@@ -113,6 +113,7 @@ class MailMail(models.Model):
             mail.mail_message_id_int = mail.mail_message_id.id
 
     @api.depends('attachment_ids')
+    @api.depends_context("uid")
     def _compute_restricted_attachments(self):
         """We might not have access to all the attachments of the emails.
         Compute the attachments we have access to,
@@ -918,6 +919,9 @@ class MailMail(models.Model):
                     # /!\ can't use mail.state here, as mail.refresh() will cause an error
                     # see revid:odo@openerp.com-20120622152536-42b2s28lvdv3odyr in 6.1
                 else:
+                    if no_recipients:
+                        failure_type = 'mail_email_missing'
+                        failure_reason = IrMailServer.NO_VALID_RECIPIENT
                     mail_vals = {}
                     if failure_reason:
                         mail_vals['failure_reason'] = failure_reason

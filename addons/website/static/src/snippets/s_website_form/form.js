@@ -18,6 +18,7 @@ import {
     serializeDateTime,
 } from "@web/core/l10n/dates";
 import wUtils from "@website/js/utils";
+import { verifyHttpsUrl } from "@website/utils/misc";
 
 const { DateTime } = luxon;
 
@@ -323,7 +324,11 @@ export class Form extends Interaction {
         const formFields = [];
         new FormData(this.el).forEach((value, key) => {
             const inputElement = this.el.querySelector(`[name="${CSS.escape(key)}"]`);
-            if (inputElement && inputElement.type !== "file") {
+            if (
+                inputElement &&
+                inputElement.type !== "file" &&
+                !this.hasOnlyPhonePrefix(inputElement, value)
+            ) {
                 formFields.push({ name: key, value: value });
             }
         });
@@ -475,6 +480,15 @@ export class Form extends Interaction {
                                 }
                                 break;
                             }
+                            const successUrl = verifyHttpsUrl(successPage);
+                            if (
+                                window.frameElement &&
+                                successUrl &&
+                                successUrl.origin !== window.location.origin
+                            ) {
+                                window.parent.location.href = successUrl.href;
+                                return;
+                            }
                             window.location.href = successPage;
                             return;
                         }
@@ -586,6 +600,12 @@ export class Form extends Interaction {
                     }
                 } else if (inputEl.type === "file" && !this.isFileInputValid(inputEl)) {
                     return true;
+                } else if (
+                    inputEl.required &&
+                    !inputEl.disabled &&
+                    this.hasOnlyPhonePrefix(inputEl)
+                ) {
+                    return true;
                 } else if (this.requirementFunction(fieldEl) === false) {
                     this.updateStatusInline(fieldEl.dataset.errorMessage, inputEl);
                     return true;
@@ -688,6 +708,23 @@ export class Form extends Interaction {
                 "beforeend"
             );
         }
+    }
+
+    /**
+     * Checks if the input is a phone holding only the country code that was
+     * prefilled from the visitor's location, i.e. nothing was entered.
+     *
+     * @param {HTMLElement} inputEl
+     * @param {string} [value] the value to check instead of the input's one,
+     *     e.g. the one of another input with the same name
+     * @returns {boolean}
+     */
+    hasOnlyPhonePrefix(inputEl, value = inputEl.value) {
+        return (
+            inputEl.type === "tel" &&
+            !!session.geoip_phone_code &&
+            value.trim() === `+${session.geoip_phone_code}`
+        );
     }
 
     /**

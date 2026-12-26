@@ -259,7 +259,7 @@ class AccountMove(models.Model):
         reverse_moves = super()._reverse_moves(default_values_list, cancel)
         return reverse_moves
 
-    @api.depends('l10n_it_edi_transaction')
+    @api.depends('l10n_it_edi_transaction', 'l10n_it_edi_state')
     def _compute_show_reset_to_draft_button(self):
         # EXTENDS 'account'
         super()._compute_show_reset_to_draft_button()
@@ -343,6 +343,8 @@ class AccountMove(models.Model):
             # from products, while in Italian EDI, taxes are generally explicited in the XML file
             # while the product may not be labelled exactly the same as in the database.
             def decoder(invoice, file_data, new=False):
+                if invoice.invoice_line_ids:
+                    return invoice._reason_cannot_decode_has_invoice_lines()
                 self.with_context(disable_onchange_name_predictive=True)._l10n_it_edi_import_invoice(invoice, file_data, new)
             return {
                 'priority': 20,

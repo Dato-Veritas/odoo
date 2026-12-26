@@ -547,7 +547,7 @@ class AccountMove(models.Model):
             'CesNonAdvlAmt': in_round(
                 tax_details_by_code.get('cess_non_advol_amount', 0.00)
             ),
-            'StateCesRt': in_round(tax_details_by_code.get('state_cess_rate_amount', 0.00), 3),
+            'StateCesRt': in_round(tax_details_by_code.get('state_cess_rate', 0.00), 3),
             'StateCesAmt': in_round(tax_details_by_code.get('state_cess_amount', 0.00)),
             'StateCesNonAdvlAmt': in_round(
                 tax_details_by_code.get('state_cess_non_advol_amount', 0.00)
@@ -717,6 +717,9 @@ class AccountMove(models.Model):
                 seller_buyer['ship_to_details'],
                 is_overseas=is_overseas
             )
+            # prevent error of state code and GST state code mismatch if child delivery contact in different state
+            if seller_buyer['buyer_details'].vat == seller_buyer['ship_to_details'].vat:
+                json_payload['ShipDtls'].pop('GSTIN')
         if is_overseas:
             json_payload['ExpDtls'] = {
                 'RefClm': tax_details_by_code.get('igst_amount') and 'Y' or 'N',
@@ -732,7 +735,10 @@ class AccountMove(models.Model):
             json_valdtls = json_payload['ValDtls']
             base_and_tax_amount = tax_details.get("base_amount") + tax_details.get("tax_amount")
             # For Export If with payment of Tax then we need to include Tax in Total Invoice Value
-            if json_payload['TranDtls']['SupTyp'] == 'EXPWP' and json_valdtls['AssVal'] == base_and_tax_amount:
+            if (
+                json_payload['TranDtls']['SupTyp'] == 'EXPWP'
+                and self.company_currency_id.compare_amounts(json_valdtls['AssVal'], base_and_tax_amount) == 0
+            ):
                 json_payload["ValDtls"]["TotInvVal"] = self._l10n_in_round_value(sum([
                     json_valdtls['TotInvVal'],
                     json_valdtls['IgstVal'],

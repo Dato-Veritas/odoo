@@ -93,6 +93,58 @@ class TestCreatePicking(ProductVariantsCommon):
         self.assertRecordValues(backorder.move_line_ids, [
             {'product_id': self.product_id_2.id, 'quantity': 4, 'picking_type_id': receipt_type_id}])
 
+    def test_extra_product_in_receipt_with_po_moves_in_backorder(self):
+        """
+        Add a product which is not in the PO to the receipt and receive only that one, the PO
+        product going to the backorder: the extra product should still be added to the PO.
+        """
+        po = self.env['purchase.order'].create({
+            'partner_id': self.partner_id.id,
+            'order_line': [Command.create({
+                'product_id': self.product_id_1.id,
+                'product_qty': 1.0,
+            })],
+        })
+        po.button_confirm()
+        receipt = po.picking_ids
+        receipt.move_ids.quantity = 0
+        with Form(receipt) as receipt_form:
+            with receipt_form.move_ids.new() as move:
+                move.product_id = self.product_sofa_blue
+                move.quantity = 1.0
+        Form.from_action(self.env, receipt.button_validate()).save().process()
+
+        self.assertRecordValues(po.order_line, [
+            {'product_id': self.product_id_1.id, 'product_qty': 1, 'qty_received': 0},
+            {'product_id': self.product_sofa_blue.id, 'product_qty': 0, 'qty_received': 1},
+        ])
+
+    def test_extra_product_first_move_of_receipt(self):
+        """
+        Add a product which is not in the PO to a receipt where it becomes the first move (the
+        PO moves have a higher sequence): the extra product should still be added to the PO.
+        """
+        po = self.env['purchase.order'].create({
+            'partner_id': self.partner_id.id,
+            'order_line': [Command.create({'product_id': self.service_product.id, 'product_qty': 1.0, 'sequence': 10})],
+        })
+        po.button_confirm()
+        po.order_line = [Command.create({'product_id': self.product_id_1.id, 'product_qty': 1.0, 'sequence': 11})]
+        receipt = po.picking_ids
+        with Form(receipt) as receipt_form:
+            with receipt_form.move_ids.new() as move:
+                move.product_id = self.product_sofa_blue
+                move.quantity = 1.0
+        receipt.button_validate()
+
+        self.assertEqual(receipt.state, 'done')
+        self.assertEqual(receipt.move_ids[0].product_id, self.product_sofa_blue)
+        self.assertRecordValues(po.order_line, [
+            {'product_id': self.service_product.id, 'product_qty': 1, 'qty_received': 0},
+            {'product_id': self.product_id_1.id, 'product_qty': 1, 'qty_received': 1},
+            {'product_id': self.product_sofa_blue.id, 'product_qty': 0, 'qty_received': 1},
+        ])
+
     def test_01_check_double_validation(self):
 
         # make double validation two step
@@ -973,6 +1025,33 @@ class TestCreatePicking(ProductVariantsCommon):
         po.picking_ids.button_validate()
         # Update the quantity to 10 to trigger the discount
         self.assertEqual(self.product_id_1.standard_price, 450.0)
+
+    def test_new_po_line_follows_picking_destination(self):
+        """ When the destination location of the receipt is changed, a product
+        added afterwards on the PO must generate a move going to the new
+        destination location of the receipt. """
+        po = self.env['purchase.order'].create(self.po_vals)
+        po.button_confirm()
+        receipt = po.picking_ids
+        self.assertEqual(len(receipt), 1)
+
+        new_location = self.env['stock.location'].create({
+            'name': 'Shelf 1',
+            'location_id': receipt.location_dest_id.id,
+        })
+        receipt.location_dest_id = new_location
+        self.assertEqual(receipt.move_ids.location_dest_id, new_location)
+
+        po.order_line = [Command.create({
+            'product_id': self.product_id_2.id,
+            'product_qty': 3.0,
+            'price_unit': 100.0,
+        })]
+        self.assertEqual(po.picking_ids, receipt, 'No new receipt should be created')
+        new_move = po.order_line.filtered(lambda l: l.product_id == self.product_id_2).move_ids
+        self.assertEqual(len(new_move), 1)
+        self.assertEqual(new_move.picking_id, receipt)
+        self.assertEqual(new_move.location_dest_id, new_location)
 
     def test_duplicate_move_description(self):
         """ Ensure the vendor reference appears only once in the description. """
